@@ -281,8 +281,9 @@ html.noscroll,html.noscroll body{overflow:hidden}
 <script>
 {
 /* ---------- storage ---------- */
-/* Các bộ đề: chỉ giữ CCAR-P (mặc định) và CCDV-P. */
+/* Các bộ đề: CCAR-F (thư mục gốc), CCAR-P (mặc định) và CCDV-P. */
 const EXAMS={
+ ccarf:{id:'ccarf',code:'CCAR-F',name:'CCAR-F Anthropic Claude Certified Architect – Foundations',dir:'',weights:[27,18,20,20,15],n:60,mins:135,dbPrefix:''},
  ccarp:{id:'ccarp',code:'CCAR-P',name:'CCAR-P Anthropic Claude Certified Architect – Professional',dir:'ccarp/',weights:[18,13,21,17,16,7,8],n:60,mins:120,dbPrefix:'ccarp-'},
  ccdvp:{id:'ccdvp',code:'CCDV-P',name:'CCDV-P Anthropic Claude Certified Developer – Professional',dir:'ccdvp/',weights:[20,17,12,12,11,10,10,8],n:60,mins:120,dbPrefix:'ccdvp-'}};
 const EXAM=(()=>{let id=null;try{id=new URLSearchParams(location.search).get('exam')}catch(e){}

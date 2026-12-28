@@ -4,15 +4,13 @@ import fs from 'node:fs';
 
 const html = fs.readFileSync('public/index.html', 'utf8');
 
-test('EXAMS contains only ccarp and ccdvp and defaults to ccarp', () => {
-  assert.match(html, /const EXAMS=\{[\s\S]*?ccarp:\{[\s\S]*?ccdvp:\{/);
-  assert.doesNotMatch(html, /ccarf:\{/);
+test('EXAMS contains ccarf, ccarp, and ccdvp and defaults to ccarp', () => {
+  assert.match(html, /const EXAMS=\{[\s\S]*?ccarf:\{[\s\S]*?ccarp:\{[\s\S]*?ccdvp:\{/);
   assert.match(html, /if\(!ok\(id\)\)id='ccarp';/);
   assert.match(html, /<span id="ecode">CCAR-P<\/span>/);
-  assert.doesNotMatch(html, /<span id="ecode">CCAR-F<\/span>/);
 });
 
-test('contains zero backend API calls, login UI, or visit counter', () => {
+test('contains zero backend API calls, login UI, visit counter, or dangling queue()', () => {
   assert.doesNotMatch(html, /\/api\/auth/);
   assert.doesNotMatch(html, /\/api\/progress/);
   assert.doesNotMatch(html, /\/api\/visit/);
