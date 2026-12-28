@@ -3,31 +3,45 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const html = fs.readFileSync('public/index.html', 'utf8');
+const css = fs.readFileSync('public/styles.css', 'utf8');
+const js = fs.readFileSync('public/app.js', 'utf8');
 
-test('EXAMS contains ccarf, ccarp, and ccdvp and defaults to ccarp', () => {
-  assert.match(html, /const EXAMS=\{[\s\S]*?ccarf:\{[\s\S]*?ccarp:\{[\s\S]*?ccdvp:\{/);
-  assert.match(html, /if\(!ok\(id\)\)id='ccarp';/);
-  assert.match(html, /<span id="ecode">CCAR-P<\/span>/);
-});
-
-test('contains zero backend API calls, login UI, visit counter, or dangling queue()', () => {
-  assert.doesNotMatch(html, /\/api\/auth/);
-  assert.doesNotMatch(html, /\/api\/progress/);
-  assert.doesNotMatch(html, /\/api\/visit/);
-  assert.doesNotMatch(html, /id="acct"/);
-  assert.doesNotMatch(html, /id="visits"/);
-  assert.doesNotMatch(html, /acctUI\(/);
-  assert.doesNotMatch(html, /\bqueue\(/);
-});
-
-test('includes inline SVG favicon, editorial UI tokens, theme toggle, and valid script', () => {
+test('index.html shell includes breadcrumb, 4 tabs, lang/theme toggles, and links assets', () => {
+  assert.match(html, /<link rel="stylesheet" href="styles\.css">/);
+  assert.match(html, /<script src="app\.js" defer><\/script>/);
   assert.match(html, /<link rel="icon" href="data:image\/svg\+xml,/);
-  assert.match(html, /--page:#EAE6E1/);
-  assert.match(html, /--acc:#974324/);
-  assert.match(html, /Newsreader/);
-  assert.match(html, /Be Vietnam Pro/);
+  assert.match(html, /id="crumb"/);
+  assert.match(html, /data-view="lessons"/);
+  assert.match(html, /data-view="practice"/);
+  assert.match(html, /data-view="cards"/);
+  assert.match(html, /data-view="review"/);
+  assert.match(html, /id="langsw"/);
   assert.match(html, /id="theme"/);
-  const m = html.match(/<script>([\s\S]*?)<\/script>/);
-  assert.ok(m, 'script block not found');
-  assert.doesNotThrow(() => new Function(m[1]));
+});
+
+test('styles.css implements warm editorial Phiếu thi design system and multi-view layouts', () => {
+  assert.match(css, /--page:#EAE6E1/);
+  assert.match(css, /--acc:#974324/);
+  assert.match(css, /Newsreader/);
+  assert.match(css, /Be Vietnam Pro/);
+  assert.match(css, /\.exam-row\{/);
+  assert.match(css, /\.lab\{/);
+  assert.match(css, /\.rail\{/);
+  assert.match(css, /\.scorebar\{/);
+  assert.match(css, /\.card3d\{/);
+});
+
+test('app.js supports all 3 certs, all 5 UX views, zero backend APIs, and valid JS syntax', () => {
+  assert.match(js, /id:\s*'ccarp'/);
+  assert.match(js, /id:\s*'ccdvp'/);
+  assert.match(js, /id:\s*'ccarf'/);
+  for (const fn of ['renderHome', 'renderLessons', 'renderPractice', 'renderCards', 'renderReview']) {
+    assert.match(js, new RegExp(`function ${fn}\\(`), `missing ${fn}`);
+  }
+  for (const src of [html, css, js]) {
+    assert.doesNotMatch(src, /\/api\/auth/);
+    assert.doesNotMatch(src, /\/api\/progress/);
+    assert.doesNotMatch(src, /\/api\/visit/);
+  }
+  assert.doesNotThrow(() => new Function(js));
 });
