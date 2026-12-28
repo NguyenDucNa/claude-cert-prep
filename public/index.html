@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ôn thi CCAR-F</title>
-<meta name="claude:search" content="Trang ôn thi trắc nghiệm tiếng Việt cho chứng chỉ CCAR-F Anthropic Claude Certified Architect – Foundations với 173 câu, giải thích đúng sai và bản dịch. Người học ôn tập từng câu, học nhanh theo từ khóa, làm đề thi thử có đồng hồ và tra cứu lịch sử làm bài. Giao diện dạng xấp thẻ ôn thi nền xanh băng, nhấn màu hồng. Còn gọi là flashcard, ngân hàng câu hỏi, đề thi thử.">
+<title>Ôn thi CCAR-P</title>
+<meta name="claude:search" content="Trang ôn thi trắc nghiệm tiếng Việt cho chứng chỉ CCAR-P và CCDV-P Anthropic Claude Certified Professional, có giải thích đúng sai, tài liệu ôn tập và bản dịch song ngữ.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2306222e'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='700' font-size='28' fill='%23ff2e7e'%3ECC%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -256,16 +257,11 @@ html.noscroll,html.noscroll body{overflow:hidden}
 <body>
 <div class="wrap">
 <header>
-<div class="acct hidden" id="acct"></div>
 <div class="hl">
-<h1>Ôn thi <span id="ecode">CCAR-F</span></h1>
-<p class="sub full" id="ename">CCAR-F Anthropic Claude Certified Architect – Foundations</p>
+<h1>Ôn thi <span id="ecode">CCAR-P</span></h1>
+<p class="sub full" id="ename">CCAR-P Anthropic Claude Certified Architect – Professional</p>
 <div class="exsel" id="exsel" role="group" aria-label="Chọn bộ đề"></div>
-<p class="sub" id="sub">173 câu · đáp án đã rà soát lại · giải thích tiếng Việt</p>
-<div class="metarow">
-<p class="visits hidden" id="visits"></p>
-
-</div>
+<p class="sub" id="sub">Đang tải dữ liệu…</p>
 </div>
 <div class="hr">
 <details class="note" id="notebox"><summary>ⓘ Ghi chú về đáp án và bản dịch</summary><div id="note"><p>Đang tải dữ liệu…</p></div></details>
@@ -279,28 +275,24 @@ html.noscroll,html.noscroll body{overflow:hidden}
 <button role="tab" data-v="lookup">Tra cứu</button>
 <button role="tab" data-v="study">Tài liệu</button>
 </nav>
-<div id="savest" class="loc">Đang tải…</div>
+<div id="savest" class="loc">Lưu tiến độ trên trình duyệt này</div>
 <main id="main"><div class="loading">Đang tải câu hỏi…</div></main>
 </div>
 <script>
 {
 /* ---------- storage ---------- */
-/* Đề hiện tại. Sau này thêm đề khác thì thêm mục vào đây và tách file dữ liệu theo id. */
-/* Các bộ đề. CCAR-F giữ file ở thư mục gốc; đề mới nằm trong thư mục riêng (dir). */
+/* Các bộ đề: chỉ giữ CCAR-P (mặc định) và CCDV-P. */
 const EXAMS={
- ccarf:{id:'ccarf',code:'CCAR-F',name:'CCAR-F Anthropic Claude Certified Architect – Foundations',dir:'',weights:[27,18,20,20,15],n:60,mins:135,dbPrefix:''},
- ccdvp:{id:'ccdvp',code:'CCDV-P',name:'CCDV-P Anthropic Claude Certified Developer – Professional',dir:'ccdvp/',weights:[20,17,12,12,11,10,10,8],n:60,mins:120,dbPrefix:'ccdvp-'},
- ccarp:{id:'ccarp',code:'CCAR-P',name:'CCAR-P Anthropic Claude Certified Architect – Professional',dir:'ccarp/',weights:[18,13,21,17,16,7,8],n:60,mins:120,dbPrefix:'ccarp-'}};
+ ccarp:{id:'ccarp',code:'CCAR-P',name:'CCAR-P Anthropic Claude Certified Architect – Professional',dir:'ccarp/',weights:[18,13,21,17,16,7,8],n:60,mins:120,dbPrefix:'ccarp-'},
+ ccdvp:{id:'ccdvp',code:'CCDV-P',name:'CCDV-P Anthropic Claude Certified Developer – Professional',dir:'ccdvp/',weights:[20,17,12,12,11,10,10,8],n:60,mins:120,dbPrefix:'ccdvp-'}};
 const EXAM=(()=>{let id=null;try{id=new URLSearchParams(location.search).get('exam')}catch(e){}
  const ok=i=>EXAMS[i]&&!EXAMS[i].off;
  if(!ok(id)){try{id=localStorage.getItem('cert-exam')}catch(e){}}
- if(!ok(id))id='ccarf';try{localStorage.setItem('cert-exam',id)}catch(e){}return EXAMS[id]})();
+ if(!ok(id))id='ccarp';try{localStorage.setItem('cert-exam',id)}catch(e){}return EXAMS[id]})();
 document.title='Ôn thi '+EXAM.code;
 const KP=EXAM.id+'-';
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
 set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-/* chuyển tiến độ cũ (khóa ccaf-*) sang khóa mới ccarf-* một lần, không xóa bản cũ */
-try{for(const k of ['lang','view','hist','sess','filter','prefs-at']){if(localStorage.getItem(KP+k)==null){const v=localStorage.getItem('ccaf-'+k);if(v!=null)localStorage.setItem(KP+k,v)}}}catch(e){}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -332,153 +324,12 @@ let LRESUME=true;    // hỏi "học tiếp hay làm câu sai" khi quay lại H�
 let examArm=false;   // submit double-click guard
 let showMapTmp=false;
 
-/* ---------- đồng bộ tài khoản ----------
-   Hai kiểu tài khoản dùng chung một logic gộp:
-   - trong Claude Artifact: kho db của Claude (theo người dùng Claude)
-   - trên web (Vercel): tài khoản tên đăng nhập + mật khẩu, lưu ở /api/progress (Upstash Redis)
-   Khi chưa đăng nhập, mọi thứ vẫn lưu trong localStorage của trình duyệt. */
-let ADP=null,dbReady=false;const pend={},timers={},busy={};
-function stat(t,c){const e=$('#savest');e.textContent=t;e.className=c}
-function hhmm(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
-function payload(doc){
- if(doc==='hist')return {json:JSON.stringify(HIST),at:Date.now()};
- if(doc==='sess')return {json:JSON.stringify(SESS),at:SESS.at||Date.now()};
- return {json:JSON.stringify({lang:LANG,view:VIEW,filter:FILTER}),at:PREFS_AT||Date.now()};
-}
-function queue(doc,delay){
- if(!dbReady)return;pend[doc]=true;
- if(timers[doc])return;
- timers[doc]=setTimeout(()=>{timers[doc]=null;flush(doc)},delay==null?1500:delay);
-}
-async function flush(doc,leaving){
- if(!dbReady||!pend[doc])return;
- if(busy[doc]&&!leaving){queue(doc,800);return}
- const a=ADP;pend[doc]=false;busy[doc]=true;stat('Đang lưu vào tài khoản…','busy');
- try{await a.set(doc,payload(doc),leaving);if(a===ADP)stat('Đã lưu vào tài khoản'+a.label+' lúc '+hhmm(),'ok')}
- catch(e){if(a!==ADP)return;if(e&&e.auth){signedOut('Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.');return}
-  pend[doc]=true;stat('Chưa lưu được lên tài khoản, vẫn lưu trên trình duyệt này','loc');setTimeout(()=>queue(doc),8000)}
- finally{busy[doc]=false}
-}
-function flushAll(leaving){['hist','sess','prefs'].forEach(d=>{if(pend[d]){clearTimeout(timers[d]);timers[d]=null;flush(d,leaving)}})}
-function saveHist(){LS.set(KP+'hist',HIST);queue('hist')}
-function saveSess(part,noDb){if(part&&SESS[part]&&typeof SESS[part]==='object'&&!Array.isArray(SESS[part]))SESS[part].at=Date.now();SESS.at=Date.now();LS.set(KP+'sess',SESS);if(!noDb)queue('sess')}
-function savePrefs(){PREFS_AT=Date.now();LS.set(KP+'lang',LANG);LS.set(KP+'view',VIEW);LS.set(KP+'filter',FILTER);LS.set(KP+'prefs-at',PREFS_AT);queue('prefs')}
-
-function mergeHist(a,b){const o=Object.assign({},a);for(const k in b){if(!o[k]||(b[k]&&(b[k].at||0)>(o[k].at||0)))o[k]=b[k]}return o}
-function mergeSess(loc,rem){
- const o=normSess(loc),r=normSess(rem);
- for(const p of ['practice','exam','learn','pset','eset','study']){const a=o[p],b=r[p];if(b&&(!a||(b.at||0)>(a.at||0)))o[p]=b}
- if((r.knownAt||0)>(o.knownAt||0)){o.known=r.known;o.knownAt=r.knownAt}
- o.at=Math.max(o.at||0,r.at||0);return o}
-/* lấy dữ liệu trên tài khoản, gộp với dữ liệu trên máy (bản mới hơn thắng), rồi đẩy phần còn thiếu lên */
-async function syncFrom(a){
- const all=await a.getAll();
- const rd=x=>{try{return x&&x.json?JSON.parse(x.json):null}catch(e){return null}};
- const H=rd(all.hist),S=rd(all.sess),P=rd(all.prefs),Pat=all.prefs?(all.prefs.at||0):0;
- let changed=false;
- if(H){const m=mergeHist(HIST,H);if(JSON.stringify(m)!==JSON.stringify(HIST)){HIST=m;LS.set(KP+'hist',HIST);changed=true}}
- if(S){const m=mergeSess(SESS,S);if(JSON.stringify(m)!==JSON.stringify(SESS)){SESS=m;LS.set(KP+'sess',SESS);changed=true}}
- if(P&&Pat>PREFS_AT){if(['en','bi','vi'].includes(P.lang))LANG=P.lang==='vi'?'bi':P.lang;if(P.filter)FILTER=Object.assign(FILTER,P.filter);PREFS_AT=Pat;LS.set(KP+'lang',LANG);LS.set(KP+'filter',FILTER);LS.set(KP+'prefs-at',PREFS_AT);syncLang();changed=true}
- ADP=a;dbReady=true;
- if(JSON.stringify(H)!==JSON.stringify(HIST))queue('hist',200);
- if(!S||JSON.stringify(normSess(S))!==JSON.stringify(SESS))queue('sess',300);
- if(!P||Pat<PREFS_AT)queue('prefs',400);
- stat('Đã đồng bộ với tài khoản'+a.label+' lúc '+hhmm(),'ok');
- if(changed&&DATA.length){fixLearn();render()}
-}
-async function connectClaude(){
- let to=setTimeout(()=>stat('Lưu trên trình duyệt này (chưa kết nối được tài khoản)','loc'),10000);
- try{
-  const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
-  if(!db||!user){clearTimeout(to);stat('Lưu trên trình duyệt này (chưa kết nối tài khoản)','loc');return}
-  const base='data/users/'+(await user.id())+'/'+EXAM.dbPrefix;
-  await syncFrom({label:'',
-   async getAll(){const r=await Promise.all(['hist','sess','prefs'].map(d=>db.doc(base+d).get()));clearTimeout(to);
-    const o={};['hist','sess','prefs'].forEach((d,i)=>{o[d]=r[i]&&r[i].exists?r[i].data():null});return o},
-   set(doc,p){return db.doc(base+doc).set(p)}});
- }catch(e){clearTimeout(to);stat('Lưu trên trình duyệt này (không kết nối được tài khoản)','loc')}
-}
-
-/* ---- tài khoản trên web (Vercel) ---- */
-const ACC={get(){const a=LS.get('cert-account',null);return a&&typeof a.token==='string'&&typeof a.username==='string'?a:null},
- set(a){if(a)LS.set('cert-account',a);else{try{localStorage.removeItem('cert-account')}catch(e){}}}};
-function webAdapter(acc){
- const h={'content-type':'application/json',authorization:'Bearer '+acc.token};
- const chk=async r=>{if(r.status===401){const e=new Error('auth');e.auth=true;throw e}if(!r.ok)throw new Error('http '+r.status);const j=await r.json();if(!j||!j.ok)throw new Error(j&&j.reason||'fail');return j};
- return {label:' '+acc.username,web:true,
-  async getAll(){return chk(await fetch('/api/progress?exam='+EXAM.id,{headers:h,cache:'no-store'}))},
-  async set(doc,p,leaving){return chk(await fetch('/api/progress',{method:'POST',headers:h,keepalive:!!leaving,body:JSON.stringify({exam:EXAM.id,doc,data:p})}))}};
-}
-let AOPEN=false;
-function acctOpen(v){AOPEN=v;const p=$('#apop'),b=$('#abtn');if(!p)return;p.hidden=!v;b.setAttribute('aria-expanded',String(v));if(v){const u=$('#auser');if(u&&!u.value)setTimeout(()=>u.focus(),0)}}
-function acctUI(){
- const box=$('#acct'),acc=ACC.get();box.classList.remove('hidden');
- const on=!!(acc&&dbReady);
- box.innerHTML=(on?'<button class="abtn in" id="abtn" aria-haspopup="true" aria-expanded="false" title="Tài khoản"><span class="av">'+esc([...acc.username][0].toUpperCase())+'</span><span class="an">'+esc(acc.username)+'</span><span class="car">▾</span></button>'
-  :'<button class="abtn" id="abtn" aria-haspopup="true" aria-expanded="false">Đăng nhập</button>')+
-  '<div class="apop" id="apop" hidden>'+(on?
-   '<p class="ahead">Đang dùng tài khoản <b>'+esc(acc.username)+'</b></p><p class="ahint">Tiến độ được lưu lên mạng, mở trên điện thoại hay máy khác vẫn học tiếp được.</p><button class="btn" id="aout" style="width:100%">Đăng xuất</button>'
-  :'<form id="aform" autocomplete="on"><p class="ahead"><b>Đăng nhập</b> để lưu tiến độ và học tiếp trên máy khác</p>'+
-  '<input type="text" id="auser" name="username" autocomplete="username" placeholder="Tên đăng nhập" aria-label="Tên đăng nhập" maxlength="32" autocapitalize="none" spellcheck="false">'+
-  '<input type="password" id="apass" name="password" autocomplete="current-password" placeholder="Mật khẩu (từ 6 ký tự)" aria-label="Mật khẩu" maxlength="200">'+
-  '<div class="arow"><button class="btn dark" type="submit" data-a="login">Đăng nhập</button><button class="btn" type="submit" data-a="register">Tạo tài khoản</button></div>'+
-  '<button class="linkbtn" type="button" id="agen">Tạo ngẫu nhiên tên và mật khẩu</button>'+
-  '<p class="amsg" id="amsg" role="status"></p>'+
-  '<p class="ahint">Tên tự chọn, 3–32 ký tự: chữ (có dấu cũng được), số, dấu . _ -. Lần đầu đăng nhập, tiến độ đang có trên máy này được gộp vào tài khoản. Chưa có chức năng lấy lại mật khẩu, hãy ghi nhớ mật khẩu.</p></form>')+'</div>';
- $('#abtn').onclick=e=>{e.stopPropagation();acctOpen(!AOPEN)};
- $('#apop').onclick=e=>e.stopPropagation();
- acctOpen(false);
- if(on){$('#aout').onclick=logout;return}
- const f=$('#aform');let act='login';
- f.querySelectorAll('button[data-a]').forEach(b=>b.onclick=()=>{act=b.dataset.a});
- f.onsubmit=e=>{e.preventDefault();login(act)};
- $('#agen').onclick=()=>{const r=n=>{const c='abcdefghjkmnpqrstuvwxyz23456789',a=new Uint32Array(n);crypto.getRandomValues(a);return Array.from(a,x=>c[x%c.length]).join('')};
-  $('#auser').value='hocvien-'+r(5);const pw=$('#apass');pw.value=r(4)+'-'+r(4)+'-'+r(4);pw.type='text';
-  $('#amsg').textContent='Đã tạo tên và mật khẩu ngẫu nhiên. Hãy chép lại cả hai rồi bấm Tạo tài khoản.';$('#amsg').className='amsg info'};
-}
-document.addEventListener('click',()=>{if(AOPEN)acctOpen(false)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&AOPEN){acctOpen(false);$('#abtn').focus()}});
-const UREX=/^[\p{L}\p{N}._-]{3,32}$/u;
-const AERR={'bad-username':'Tên đăng nhập cần 3–32 ký tự, chỉ gồm chữ, số, dấu . _ - (không có khoảng trắng).','bad-password':'Mật khẩu cần ít nhất 6 ký tự.',
- taken:'Tên đăng nhập này đã có người dùng. Hãy chọn tên khác, hoặc bấm Đăng nhập nếu đó là tài khoản của bạn.',wrong:'Sai tên đăng nhập hoặc mật khẩu.',locked:'Nhập sai quá nhiều lần. Hãy thử lại sau 15 phút.'};
-async function login(action){
- const m=$('#amsg'),u=$('#auser').value.normalize('NFC').trim().toLowerCase(),p=$('#apass').value;m.className='amsg';
- if(!UREX.test(u)){m.textContent=AERR['bad-username'];return}
- if(p.length<6){m.textContent=AERR['bad-password'];return}
- m.textContent=action==='register'?'Đang tạo tài khoản…':'Đang đăng nhập…';
- $('#aform').querySelectorAll('button').forEach(b=>b.disabled=true);
- try{const r=await fetch('/api/auth',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,username:u,password:p})});
-  const j=await r.json().catch(()=>null);
-  if(!j||!j.ok||!j.token){m.textContent=(j&&AERR[j.reason])||'Không kết nối được máy chủ, hãy thử lại.';return}
-  ACC.set({username:j.username,token:j.token});
-  m.textContent='Đang đồng bộ tiến độ…';
-  await syncFrom(webAdapter(ACC.get()));acctUI();
- }catch(e){if(e&&e.auth)ACC.set(null);m.textContent='Không đồng bộ được, hãy thử lại.'}
- finally{const f=$('#aform');if(f)f.querySelectorAll('button').forEach(b=>b.disabled=false)}
-}
-function signedOut(msg){
- dbReady=false;ADP=null;for(const d in timers){clearTimeout(timers[d]);timers[d]=null}for(const d in pend)pend[d]=false;
- ACC.set(null);stat('Lưu trên trình duyệt này (chưa đăng nhập)','loc');acctUI();if(msg){acctOpen(true);$('#amsg').textContent=msg}}
-async function logout(){
- const acc=ACC.get();
- if(dbReady){flushAll();await new Promise(r=>setTimeout(r,400))}
- if(acc)fetch('/api/auth',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+acc.token},body:JSON.stringify({action:'logout'})}).catch(()=>{});
- // tiến độ đã nằm trong tài khoản; dọn máy này để người khác dùng chung máy không thấy và không bị gộp nhầm sang tài khoản khác
- HIST={};SESS=normSess(null);LS.set(KP+'hist',HIST);LS.set(KP+'sess',SESS);
- signedOut('Đã đăng xuất. Tiến độ vẫn nằm trong tài khoản, đăng nhập lại để học tiếp.');
- if(DATA.length){fixLearn();render()}
-}
-async function connectWeb(){
- let ok=false;try{const r=await fetch('/api/auth',{cache:'no-store'});const j=r.ok?await r.json():null;ok=!!(j&&j.ok)}catch(e){}
- if(!ok){stat('Lưu trên trình duyệt này','loc');return} // không có máy chủ tài khoản (ví dụ mở file trực tiếp)
- const acc=ACC.get();
- if(acc){stat('Đang đồng bộ với tài khoản '+acc.username+'…','busy');
-  try{await syncFrom(webAdapter(acc))}catch(e){if(e&&e.auth){signedOut('Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.');return}stat('Chưa kết nối được tài khoản, vẫn lưu trên trình duyệt này','loc');
-   setTimeout(connectWeb,15000)}}
- else stat('Lưu trên trình duyệt này (chưa đăng nhập)','loc');
- acctUI();
-}
-function connect(){if(window.claude&&window.claude.use)connectClaude();else connectWeb()}
+/* ---------- lưu tiến độ trên trình duyệt (localStorage) ---------- */
+function stat(t,c){const e=$('#savest');if(!e)return;e.textContent=t;e.className=c}
+function saveHist(){LS.set(KP+'hist',HIST)}
+function saveSess(part){if(part&&SESS[part]&&typeof SESS[part]==='object'&&!Array.isArray(SESS[part]))SESS[part].at=Date.now();SESS.at=Date.now();LS.set(KP+'sess',SESS)}
+function savePrefs(){PREFS_AT=Date.now();LS.set(KP+'lang',LANG);LS.set(KP+'view',VIEW);LS.set(KP+'filter',FILTER);LS.set(KP+'prefs-at',PREFS_AT)}
+function connect(){stat('Lưu tiến độ trên trình duyệt này','loc')}
 
 /* ---------- helpers ---------- */
 const domIdx=d=>DOMS.indexOf(d);
@@ -929,8 +780,8 @@ function syncLang(){document.querySelectorAll('#lang [data-l]').forEach(b=>b.set
 function setLang(l){if(l===LANG||!['en','bi'].includes(l))return;LANG=l;syncLang();savePrefs();render()}
 $('#lang').onclick=e=>{const b=e.target.closest('[data-l]');if(b)setLang(b.dataset.l)};
 syncLang();
-document.addEventListener('visibilitychange',()=>{if(document.hidden){LS.set(KP+'sess',SESS);LS.set(KP+'hist',HIST);if(dbReady){pend.sess=true;pend.hist=true;flushAll(true)}}});
-window.addEventListener('pagehide',()=>{LS.set(KP+'sess',SESS);LS.set(KP+'hist',HIST);flushAll(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){LS.set(KP+'sess',SESS);LS.set(KP+'hist',HIST)}});
+window.addEventListener('pagehide',()=>{LS.set(KP+'sess',SESS);LS.set(KP+'hist',HIST)});
 
 Promise.all(['data.json','vi.json','kw.json','study.json'].map(f=>fetch(EXAM.dir+f).then(r=>{if(!r.ok){if(f==='study.json'&&EXAM.dir)return null;throw new Error(f)}return r.json()})).concat(fetch(EXAM.dir+'link.json').then(r=>r.ok?r.json():null).catch(()=>null))).then(([d,v,k,st,ln])=>{
  DATA=d;VI=v;KW=k;STUDY=st;if(ln&&ln.q){LINK=ln.q;GLOSS=ln.g||[]}DATA.forEach(q=>BY[q.n]=q);
@@ -948,24 +799,6 @@ Promise.all(['data.json','vi.json','kw.json','study.json'].map(f=>fetch(EXAM.dir
  fixLearn();render();
 }).catch(()=>{$('#main').innerHTML='<div class="card"><p>Không tải được dữ liệu câu hỏi. Hãy tải lại trang.</p></div>'});
 connect();
-
-/* ---------- bộ đếm lượt vào (chỉ chạy khi trang nằm trên Vercel có /api/visit) ---------- */
-(async()=>{
- if(window.claude)return; // trong Claude Artifact không có máy chủ đếm
- const ss={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
- let dev=null;try{dev=localStorage.getItem(KP+'device')}catch(e){}
- if(!dev||!/^[a-f0-9-]{36}$/.test(dev)){dev=(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)}));try{localStorage.setItem(KP+'device',dev)}catch(e){}}
- const newVisit=!ss.get(KP+'visit');ss.set(KP+'visit','1');
- try{const r=await fetch('/api/visit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({exam:EXAM.id,device:dev,newVisit})});
-  if(!r.ok)return;const j=await r.json();if(!j||!j.ok)return;
-  const f=x=>Number(x||0).toLocaleString('vi-VN');const v=$('#visits');
-  const ic=d=>'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
-  v.title=f(j.visits)+' lượt vào · '+f(j.devices)+' thiết bị · hôm nay '+f(j.today);
-  v.innerHTML='<span class="vi2">'+ic('<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>')+'<b>'+f(j.visits)+'</b><span class="lbl"> lượt vào</span></span><span class="lbl">·</span>'+
-   '<span class="vi2">'+ic('<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>')+'<b>'+f(j.devices)+'</b><span class="lbl"> thiết bị</span></span><span class="lbl">·</span>'+
-   '<span class="vi2">'+ic('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>')+'<span class="lbl">hôm nay </span><b>'+f(j.today)+'</b></span>';
-  v.classList.remove('hidden')}catch(e){}
-})();
 }
 </script>
 </body>
