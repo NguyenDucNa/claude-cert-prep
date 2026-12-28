@@ -316,8 +316,9 @@
     }
 
     const optsHtml = (q.o || [])
-      .map((text, i) => {
-        const letter = L4[i];
+      .map((entry, i) => {
+        const letter = Array.isArray(entry) ? entry[0] : L4[i];
+        const text = Array.isArray(entry) ? entry[1] : entry;
         const isCorrect = letter === q.a;
         const isUser = userPick === letter;
         let cls = 'opt';
@@ -334,7 +335,9 @@
             mark = '✕';
           }
         }
-        const viOpt = isBi && vq.o && vq.o[i] ? `<span class="ovi">${esc(vq.o[i])}</span>` : '';
+        const viOptRaw = isBi && vq.o && vq.o[i];
+        const viOptText = Array.isArray(viOptRaw) ? viOptRaw[1] : viOptRaw;
+        const viOpt = viOptText ? `<span class="ovi">${esc(viOptText)}</span>` : '';
         const whyOpt =
           showResult && !isCorrect && q.x && q.x[letter]
             ? `<span class="owhy"><b>Vì sao sai:</b> ${esc(q.x[letter])}</span>`
