@@ -20,8 +20,13 @@ test('contains zero backend API calls, login UI, visit counter, or dangling queu
   assert.doesNotMatch(html, /\bqueue\(/);
 });
 
-test('includes inline SVG favicon and syntactically valid script block', () => {
+test('includes inline SVG favicon, editorial UI tokens, theme toggle, and valid script', () => {
   assert.match(html, /<link rel="icon" href="data:image\/svg\+xml,/);
+  assert.match(html, /--page:#EAE6E1/);
+  assert.match(html, /--acc:#974324/);
+  assert.match(html, /Newsreader/);
+  assert.match(html, /Be Vietnam Pro/);
+  assert.match(html, /id="theme"/);
   const m = html.match(/<script>([\s\S]*?)<\/script>/);
   assert.ok(m, 'script block not found');
   assert.doesNotThrow(() => new Function(m[1]));
