@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "claude-cert-prep",
+  "compatibility_date": "2026-12-28",
+  "assets": {
+    "directory": "./public"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "routes": [
+    {
+      "pattern": "cert.telestore.online",
+      "custom_domain": true
+    }
+  ]
+}
