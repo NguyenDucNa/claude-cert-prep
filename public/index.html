@@ -519,7 +519,7 @@ let tick=0;
 setInterval(()=>{const s=SESS.exam;if(!s||s.done||VIEW!=='exam'||document.hidden||!DATA.length||REV)return;
  s.left=Math.max(0,s.left-1);tick++;const t=$('#tmr');if(t){t.textContent=fmt(s.left);t.classList.toggle('low',s.left<300)}
  if(s.left<=0){submitExam();return}
- if(tick%5===0)saveSess('exam',true);if(tick%30===0)queue('sess')},1000);
+ if(tick%5===0)saveSess('exam',true)},1000);
 
 /* ---------- learn ---------- */
 /* Học nhanh theo vòng:

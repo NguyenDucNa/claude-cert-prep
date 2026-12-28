@@ -19,6 +19,7 @@ test('contains zero backend API calls, login UI, or visit counter', () => {
   assert.doesNotMatch(html, /id="acct"/);
   assert.doesNotMatch(html, /id="visits"/);
   assert.doesNotMatch(html, /acctUI\(/);
+  assert.doesNotMatch(html, /\bqueue\(/);
 });
 
 test('includes inline SVG favicon and syntactically valid script block', () => {
