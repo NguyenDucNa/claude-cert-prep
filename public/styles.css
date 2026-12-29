@@ -271,6 +271,31 @@ body.at-list .tabs,body.at-list .crumb .sep,body.at-list .crumb .here{display:no
 .prail-leg i{display:inline-block;width:9px;height:9px;border-radius:3px}
 .prail-acts{display:flex;flex-direction:column;gap:6px}
 .prail-acts .btn{width:100%}
+.prail-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.prail-clr{border:0;background:none;padding:0;font-size:11.5px;font-weight:600;color:var(--acc-text);text-decoration:underline;text-underline-offset:2px}
+.dom-chips{display:flex;flex-wrap:wrap;gap:5px}
+.dchip{min-height:30px;padding:0 9px;border-radius:var(--r-pill);border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);font-family:var(--mono);font-size:12px;font-weight:600;transition:border-color var(--dur) var(--ease),background var(--dur) var(--ease),color var(--dur) var(--ease)}
+.dchip:hover{border-color:var(--ink-3);color:var(--ink)}
+.dchip.on{background:var(--ink);border-color:var(--ink);color:var(--ground)}
+.dchip.all{font-family:var(--body);font-size:12px}
+.dom-note{font-size:12px;color:var(--ink-3);line-height:1.4}
+.task-drop-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;padding:6px 10px;border-radius:var(--r-md);border:1px solid var(--line-2);background:var(--surface);color:var(--ink);font-size:12.5px;font-weight:600;text-align:left;transition:border-color var(--dur) var(--ease)}
+.task-drop-btn:hover{border-color:var(--ink-3)}
+.task-drop-btn.active{border-color:var(--acc);background:var(--acc-soft);color:var(--acc-text)}
+.task-drop-btn .tlabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task-drop{border:1px solid var(--line-2);border-radius:var(--r-md);background:var(--surface);padding:6px;display:flex;flex-direction:column;gap:4px}
+.task-drop-hd{display:flex;align-items:center;gap:8px;padding:2px 4px 6px;border-bottom:1px solid var(--line);font-size:12px}
+.task-drop-hd button{border:0;background:none;padding:2px 4px;font-size:12px;font-weight:600;color:var(--acc-text)}
+.task-drop-hd button:hover{text-decoration:underline}
+.task-drop-hd .tdone{margin-left:auto;color:var(--ink-2)}
+.task-drop-list{max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;overscroll-behavior:contain}
+.task-grp{font-size:11px;font-weight:700;color:var(--ink-3);padding:6px 4px 2px;text-transform:uppercase;letter-spacing:.04em}
+.task-opt{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:7px;align-items:start;padding:5px 4px;border-radius:var(--r-sm);font-size:12.5px;line-height:1.35;color:var(--ink-2);cursor:pointer}
+.task-opt:hover{background:var(--surface-2);color:var(--ink)}
+.task-opt input{margin:2px 0 0;accent-color:var(--acc);width:14px;height:14px}
+.task-opt b{font-family:var(--mono);font-size:11.5px;color:var(--ink);margin-right:3px}
+.task-opt .tcnt{font-family:var(--mono);font-size:11px;color:var(--ink-3);padding-top:1px}
+.task-opt.zero{opacity:.48}
 
 /* ── 4. Thẻ từ (Flashcards 3D) ── */
 .cards-wrap{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:18px}

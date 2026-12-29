@@ -127,7 +127,8 @@
   let railMobileOpen = false;
   let revealAllInTask = false;
   let practiceMode = 'quick'; // 'quick' | 'exam' | 'exam-done'
-  let practiceFilter = { dom: '', set: 'all', shuf: false };
+  let practiceFilter = { doms: [], tasks: [], set: 'all', shuf: false };
+  let taskDropOpen = false;
   let examSession = null; // { certId, qs, picks, i, dom, left, done, timer }
   let quickSession = null; // { certId, qs, i, revealed: {} }
   let cardDeck = { sig: '', queue: [], idx: 0, flip: false, filter: 'due' };
@@ -686,10 +687,23 @@
     window.scrollTo(0, 0);
   }
 
+  function matchesPracticeScope(db, q) {
+    if (practiceFilter.doms.length) {
+      const m = q.dom && q.dom.match(/^Lĩnh vực (\d+) /);
+      const dn = m ? Number(m[1]) : 0;
+      if (!practiceFilter.doms.includes(dn)) return false;
+    }
+    if (practiceFilter.tasks.length) {
+      const tid = db.link[String(q.n)] && db.link[String(q.n)].t;
+      if (!tid || !practiceFilter.tasks.includes(tid)) return false;
+    }
+    return true;
+  }
+
   function buildQuickList(db) {
     const ans = getAnswers(db.meta.id);
     let list = db.data.filter((q) => {
-      if (practiceFilter.dom && !q.dom.startsWith(`Lĩnh vực ${practiceFilter.dom} `)) return false;
+      if (!matchesPracticeScope(db, q)) return false;
       const a = ans[q.n];
       if (practiceFilter.set === 'wrong') return Boolean(a && !a.ok);
       if (practiceFilter.set === 'unseen') return !a;
@@ -815,29 +829,100 @@
       </div>`;
     }
 
-    // 3. Default: 2-column Interactive Practice (left sidebar with Domain filter + status filter + question grid)
+    // 3. Default: 2-column Interactive Practice (multi-select Domain chips + cascading Task checklist + #n grid)
     if (!quickSession || quickSession.certId !== db.meta.id) {
+      practiceFilter.doms = [];
+      practiceFilter.tasks = [];
+      taskDropOpen = false;
       quickSession = { certId: db.meta.id, qs: buildQuickList(db), i: 0, revealed: {} };
     }
     if (quickSession.i >= quickSession.qs.length) quickSession.i = Math.max(0, quickSession.qs.length - 1);
 
     const ans = getAnswers(db.meta.id);
-    const domPool = db.data.filter((q) => !practiceFilter.dom || q.dom.startsWith(`Lĩnh vực ${practiceFilter.dom} `));
-    let domOk = 0;
-    let domWrong = 0;
-    domPool.forEach((q) => {
+    const scopePool = db.data.filter((q) => matchesPracticeScope(db, q));
+    let scopeOk = 0;
+    let scopeWrong = 0;
+    scopePool.forEach((q) => {
       const a = ans[q.n];
-      if (a) a.ok ? domOk++ : domWrong++;
+      if (a) a.ok ? scopeOk++ : scopeWrong++;
     });
-    const domUnseen = domPool.length - domOk - domWrong;
-    const domPct = domPool.length ? Math.round((domOk / domPool.length) * 100) : 0;
+    const scopeUnseen = scopePool.length - scopeOk - scopeWrong;
+    const scopePct = scopePool.length ? Math.round((scopeOk / scopePool.length) * 100) : 0;
 
-    const domOpts = (db.study.domains || [])
-      .map((d) => {
-        const cnt = db.data.filter((q) => q.dom.startsWith(`Lĩnh vực ${d.n} `)).length;
-        return `<option value="${d.n}" ${String(practiceFilter.dom) === String(d.n) ? 'selected' : ''}>D${d.n} · ${esc(d.name)} (${cnt})</option>`;
-      })
-      .join('');
+    // Domain multi-select chips
+    const domains = db.study.domains || [];
+    const domChipsHtml =
+      `<button type="button" class="dchip all ${practiceFilter.doms.length === 0 ? 'on' : ''}" data-pf-dom="all">Tất cả</button>` +
+      domains
+        .map((d) => {
+          const cnt = db.data.filter((q) => q.dom.startsWith(`Lĩnh vực ${d.n} `)).length;
+          const on = practiceFilter.doms.includes(d.n);
+          return `<button type="button" class="dchip ${on ? 'on' : ''}" data-pf-dom="${d.n}" title="D${d.n} · ${esc(d.name)} (${cnt} câu)">D${d.n}</button>`;
+        })
+        .join('');
+
+    const selDomObjs = domains.filter((d) => practiceFilter.doms.includes(d.n));
+    const domNoteHtml =
+      selDomObjs.length > 0 && selDomObjs.length <= 2
+        ? `<div class="dom-note">${selDomObjs.map((d) => `D${d.n} · ${esc(d.name)}`).join(' · ')}</div>`
+        : selDomObjs.length > 2
+          ? `<div class="dom-note">Đang chọn ${selDomObjs.length} Domain (${selDomObjs.map((d) => 'D' + d.n).join(', ')})</div>`
+          : '';
+
+    // Cascading Task multi-select (only shown when >= 1 Domain selected)
+    let taskBlockHtml = '';
+    if (selDomObjs.length > 0) {
+      const availTasks = [];
+      selDomObjs.forEach((d) => (d.tasks || []).forEach((tk) => availTasks.push({ dom: d, task: tk })));
+      const selCount = practiceFilter.tasks.length;
+      const taskLabel =
+        selCount === 0
+          ? `Tất cả bài (${availTasks.length} bài)`
+          : selCount <= 3
+            ? `${selCount}/${availTasks.length} bài (${practiceFilter.tasks.join(', ')})`
+            : `Đã chọn ${selCount}/${availTasks.length} bài`;
+
+      let dropHtml = '';
+      if (taskDropOpen) {
+        const listHtml = selDomObjs
+          .map((d) => {
+            const grpHdr = selDomObjs.length > 1 ? `<div class="task-grp">D${d.n} · ${esc(d.name)}</div>` : '';
+            const rows = (d.tasks || [])
+              .map((tk) => {
+                const cnt = (db.byTask[tk.id] || []).length;
+                const checked = practiceFilter.tasks.includes(tk.id) ? 'checked' : '';
+                return `<label class="task-opt ${cnt === 0 ? 'zero' : ''}">
+                  <input type="checkbox" data-pf-task="${esc(tk.id)}" ${checked}>
+                  <span><b>${esc(tk.id)}</b>${esc(tk.t)}</span>
+                  <span class="tcnt">${cnt}</span>
+                </label>`;
+              })
+              .join('');
+            return grpHdr + rows;
+          })
+          .join('');
+        dropHtml = `<div class="task-drop">
+          <div class="task-drop-hd">
+            <button type="button" id="btn-pf-task-all">Chọn hết</button>
+            <button type="button" id="btn-pf-task-none">Bỏ chọn</button>
+            <button type="button" class="tdone" id="btn-pf-task-close">Xong ▴</button>
+          </div>
+          <div class="task-drop-list">${listHtml}</div>
+        </div>`;
+      }
+
+      taskBlockHtml = `<div class="prail-blk">
+        <div class="prail-row">
+          <span class="prail-lbl">Lọc theo bài</span>
+          ${selCount > 0 ? `<button type="button" class="prail-clr" id="btn-pf-task-clear">Bỏ lọc</button>` : ''}
+        </div>
+        <button type="button" class="task-drop-btn ${selCount > 0 ? 'active' : ''}" id="btn-pf-task-drop" aria-expanded="${taskDropOpen}">
+          <span class="tlabel">${esc(taskLabel)}</span>
+          <span>${taskDropOpen ? '▴' : '▾'}</span>
+        </button>
+        ${dropHtml}
+      </div>`;
+    }
 
     const gridHtml = quickSession.qs
       .map((q, i) => {
@@ -867,7 +952,7 @@
         </section>`
       : `<section class="sec" style="text-align:center;padding:48px 24px">
           <h2>Không có câu nào khớp bộ lọc</h2>
-          <p class="sub" style="margin:10px auto 0">Hãy đổi bộ lọc Domain hoặc trạng thái ở cột bên trái để tiếp tục luyện tập.</p>
+          <p class="sub" style="margin:10px auto 0">Hãy đổi bộ lọc Domain, Bài học hoặc trạng thái ở cột bên trái để tiếp tục luyện tập.</p>
         </section>`;
 
     return `<div class="lab">
@@ -875,27 +960,29 @@
         <div class="rcert">
           <div class="rname">Luyện đề · ${esc(db.meta.code)}</div>
           <div class="rprog">
-            <span class="bar"><i style="width:${domPct}%"></i></span>
-            <span>Đúng ${domOk}/${domPool.length} · Sai ${domWrong} · Chưa ${domUnseen}</span>
+            <span class="bar"><i style="width:${scopePct}%"></i></span>
+            <span>Đúng ${scopeOk}/${scopePool.length} · Sai ${scopeWrong} · Chưa ${scopeUnseen}</span>
           </div>
         </div>
         <button type="button" class="rail-toggle" id="rail-toggle">
-          <span>${curQ ? `Câu ${quickSession.i + 1}/${quickSession.qs.length} · Lọc & chọn câu` : 'Bộ lọc & danh sách câu'}</span>
+          <span>${curQ ? `Câu #${curQ.n} (${quickSession.i + 1}/${quickSession.qs.length}) · Lọc & chọn câu` : 'Bộ lọc & danh sách câu'}</span>
           <span>${railMobileOpen ? 'Đóng ▴' : 'Mở ▾'}</span>
         </button>
         <div class="rail-list ${railMobileOpen ? '' : 'collapsed'}">
           <div class="prail-blk">
-            <span class="prail-lbl">Lọc theo Domain</span>
-            <select id="pf-dom">
-              <option value="">Tất cả Domain (${db.data.length})</option>
-              ${domOpts}
-            </select>
+            <div class="prail-row">
+              <span class="prail-lbl">Domain (chọn nhiều)</span>
+              ${practiceFilter.doms.length > 0 ? `<button type="button" class="prail-clr" data-pf-dom="all">Tất cả</button>` : ''}
+            </div>
+            <div class="dom-chips" id="pf-doms">${domChipsHtml}</div>
+            ${domNoteHtml}
             <div class="pstat-pills" id="pf-set">
-              <button type="button" data-set="all" class="${practiceFilter.set === 'all' ? 'on' : ''}">Tất cả (${domPool.length})</button>
-              <button type="button" data-set="wrong" class="${practiceFilter.set === 'wrong' ? 'on' : ''}">Sai (${domWrong})</button>
-              <button type="button" data-set="unseen" class="${practiceFilter.set === 'unseen' ? 'on' : ''}">Chưa (${domUnseen})</button>
+              <button type="button" data-set="all" class="${practiceFilter.set === 'all' ? 'on' : ''}">Tất cả (${scopePool.length})</button>
+              <button type="button" data-set="wrong" class="${practiceFilter.set === 'wrong' ? 'on' : ''}">Sai (${scopeWrong})</button>
+              <button type="button" data-set="unseen" class="${practiceFilter.set === 'unseen' ? 'on' : ''}">Chưa (${scopeUnseen})</button>
             </div>
           </div>
+          ${taskBlockHtml}
           <div class="prail-blk">
             <span class="prail-lbl">Chọn câu (${quickSession.qs.length})</span>
             <div class="qgrid">${gridHtml || '<span style="grid-column:1/-1;font-size:12.5px;color:var(--ink-3)">Trống</span>'}</div>
@@ -1170,6 +1257,11 @@
       // Home: open cert
       const openBtn = t.closest('[data-open-cert]');
       if (openBtn) {
+        if (openBtn.dataset.openCert !== state.cert) {
+          practiceFilter.doms = [];
+          practiceFilter.tasks = [];
+          taskDropOpen = false;
+        }
         if (openBtn.dataset.openView === 'practice') practiceMode = 'quick';
         navigate(openBtn.dataset.openView || 'lessons', openBtn.dataset.openCert);
         return;
@@ -1181,9 +1273,10 @@
         const cid = wrongBtn.dataset.openWrong;
         state.cert = cid;
         state.view = 'practice';
+        taskDropOpen = false;
         saveState();
         const db = await loadCert(cid);
-        startQuickPractice(db, { dom: '', set: 'wrong', shuf: true });
+        startQuickPractice(db, { doms: [], tasks: [], set: 'wrong', shuf: false });
         return;
       }
 
@@ -1283,6 +1376,64 @@
         stopExamTimer();
         practiceMode = 'quick';
         const db = await loadCert(state.cert);
+        startQuickPractice(db);
+        return;
+      }
+      const pfDomBtn = t.closest('button[data-pf-dom]');
+      if (pfDomBtn) {
+        const db = await loadCert(state.cert);
+        const val = pfDomBtn.dataset.pfDom;
+        if (val === 'all') {
+          practiceFilter.doms = [];
+          practiceFilter.tasks = [];
+          taskDropOpen = false;
+        } else {
+          const dn = Number(val);
+          const idx = practiceFilter.doms.indexOf(dn);
+          if (idx >= 0) practiceFilter.doms.splice(idx, 1);
+          else practiceFilter.doms.push(dn);
+          practiceFilter.doms.sort((a, b) => a - b);
+          if (!practiceFilter.doms.length) {
+            practiceFilter.tasks = [];
+            taskDropOpen = false;
+          } else {
+            const validTids = new Set();
+            (db.study.domains || []).forEach((d) => {
+              if (practiceFilter.doms.includes(d.n)) (d.tasks || []).forEach((tk) => validTids.add(tk.id));
+            });
+            practiceFilter.tasks = practiceFilter.tasks.filter((tid) => validTids.has(tid));
+          }
+        }
+        startQuickPractice(db);
+        return;
+      }
+      if (t.closest('#btn-pf-task-drop')) {
+        taskDropOpen = !taskDropOpen;
+        render();
+        return;
+      }
+      if (t.closest('#btn-pf-task-close')) {
+        taskDropOpen = false;
+        render();
+        return;
+      }
+      if (t.closest('#btn-pf-task-clear') || t.closest('#btn-pf-task-none')) {
+        const db = await loadCert(state.cert);
+        practiceFilter.tasks = [];
+        startQuickPractice(db);
+        return;
+      }
+      if (t.closest('#btn-pf-task-all')) {
+        const db = await loadCert(state.cert);
+        const tids = [];
+        (db.study.domains || []).forEach((d) => {
+          if (practiceFilter.doms.includes(d.n)) {
+            (d.tasks || []).forEach((tk) => {
+              if ((db.byTask[tk.id] || []).length > 0) tids.push(tk.id);
+            });
+          }
+        });
+        practiceFilter.tasks = tids;
         startQuickPractice(db);
         return;
       }
@@ -1394,7 +1545,7 @@
         const db = await loadCert(state.cert);
         state.view = 'practice';
         saveState();
-        startQuickPractice(db, { dom: '', set: 'wrong', shuf: false });
+        startQuickPractice(db, { doms: [], tasks: [], set: 'wrong', shuf: false });
         return;
       }
       if (t.closest('#rev-reset-all')) {
@@ -1422,9 +1573,13 @@
     });
 
     viewEl.addEventListener('change', async (e) => {
-      if (e.target.id === 'pf-dom') {
+      if (e.target.dataset && e.target.dataset.pfTask) {
         const db = await loadCert(state.cert);
-        startQuickPractice(db, { dom: e.target.value });
+        const tid = e.target.dataset.pfTask;
+        const idx = practiceFilter.tasks.indexOf(tid);
+        if (e.target.checked && idx < 0) practiceFilter.tasks.push(tid);
+        else if (!e.target.checked && idx >= 0) practiceFilter.tasks.splice(idx, 1);
+        startQuickPractice(db);
       } else if (e.target.id === 'exam-dom' && examSession) {
         examSession.dom = e.target.value;
         if (examSession.dom) {

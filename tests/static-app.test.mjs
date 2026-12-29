@@ -31,6 +31,8 @@ test('styles.css implements warm editorial Phiếu thi design system and multi-v
   assert.match(css, /\.card3d\{/);
   assert.match(css, /\.qgrid\{/);
   assert.match(css, /\.qcell\{/);
+  assert.match(css, /\.dom-chips\{/);
+  assert.match(css, /\.task-drop\{/);
 });
 
 test('app.js supports all 3 certs, all 5 UX views, Practice sidebar picker, zero APIs, and valid JS', () => {
@@ -39,7 +41,10 @@ test('app.js supports all 3 certs, all 5 UX views, Practice sidebar picker, zero
   assert.match(js, /id:\s*'ccarf'/);
   assert.match(js, /data-q-jump=/);
   assert.match(js, /data-exam-jump=/);
-  assert.match(js, /id="pf-dom"/);
+  assert.match(js, /id="pf-doms"/);
+  assert.match(js, /data-pf-dom=/);
+  assert.match(js, /id="btn-pf-task-drop"/);
+  assert.match(js, /data-pf-task=/);
   assert.match(js, /id="exam-dom"/);
   for (const fn of ['renderHome', 'renderLessons', 'renderPractice', 'renderCards', 'renderReview']) {
     assert.match(js, new RegExp(`function ${fn}\\(`), `missing ${fn}`);
