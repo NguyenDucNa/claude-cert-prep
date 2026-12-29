@@ -38,8 +38,9 @@ test('styles.css implements warm editorial Phiếu thi design system and multi-v
   assert.match(css, /\.icode\{/);
 });
 
-test('app.js supports all 3 certs, all 5 UX views, Practice sidebar picker, rich formatting, zero APIs, and valid JS', () => {
+test('app.js supports all 4 exam sets, all 5 UX views, Practice sidebar picker, rich formatting, zero APIs, and valid JS', () => {
   assert.match(js, /id:\s*'ccarp'/);
+  assert.match(js, /id:\s*'ccarp2'/);
   assert.match(js, /id:\s*'ccdvp'/);
   assert.match(js, /id:\s*'ccarf'/);
   assert.match(js, /data-q-jump=/);

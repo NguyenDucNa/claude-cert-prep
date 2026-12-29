@@ -5,10 +5,21 @@
   const CERTS = [
     {
       id: 'ccarp',
-      code: 'CCAR-P',
-      name: 'Claude Certified Architect – Professional',
+      code: 'CCAR-P · Bộ 1',
+      name: 'Claude Certified Architect – Professional (Bộ gốc)',
       dir: 'ccarp/',
       color: '#974324',
+      n: 60,
+      mins: 120,
+      totalQ: 196,
+      totalTasks: 39,
+    },
+    {
+      id: 'ccarp2',
+      code: 'CCAR-P · Bộ 2',
+      name: 'Claude Certified Architect – Professional (CloudExam)',
+      dir: 'ccarp2/',
+      color: '#B45309',
       n: 60,
       mins: 120,
       totalQ: 196,
@@ -623,7 +634,7 @@
     return `<div class="home">
       <section class="hero">
         <h1>Chứng chỉ Claude</h1>
-        <p>Hệ thống ôn thi theo từng bài học và đề thi thử mô phỏng cho 3 chứng chỉ Anthropic Claude (${totalTasks} bài học · ${totalQ} câu hỏi có giải thích chi tiết từng phương án).</p>
+        <p>Hệ thống ôn thi theo từng bài học và đề thi thử mô phỏng cho 3 chứng chỉ (4 bộ đề) Anthropic Claude (${totalQ} câu hỏi có giải thích chi tiết từng phương án).</p>
         <ol class="how">
           <li><span class="n">1</span>Học kiến thức &amp; bẫy theo từng bài</li>
           <li><span class="n">2</span>Làm ngay câu hỏi thật gắn với bài đó</li>

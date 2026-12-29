@@ -6,11 +6,12 @@ import path from 'node:path';
 const EXAMS = [
   { name: 'ccarf', dir: 'public', minCount: 173 },
   { name: 'ccarp', dir: 'public/ccarp', minCount: 196 },
+  { name: 'ccarp2', dir: 'public/ccarp2', minCount: 196 },
   { name: 'ccdvp', dir: 'public/ccdvp', minCount: 454 },
 ];
 const FILES = ['data.json', 'vi.json', 'kw.json', 'study.json', 'link.json'];
 
-test('all CCAR-F, CCAR-P, and CCDV-P JSON datasets exist and parse cleanly', () => {
+test('all CCAR-F, CCAR-P (Set 1 & 2), and CCDV-P JSON datasets exist and parse cleanly', () => {
   for (const exam of EXAMS) {
     for (const file of FILES) {
       const p = path.join(exam.dir, file);
