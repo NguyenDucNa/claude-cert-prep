@@ -820,84 +820,58 @@
       ${nextTask ? `<button type="button" class="pgbtn next" data-select-task="${esc(nextTask.id)}"><span class="pgk">Bài tiếp →</span><span class="pgt">${esc(nextTask.id)} · ${esc(nextTask.t)}</span></button>` : '<div></div>'}
     </div>`;
 
-    /* ── Parallel Split-View (Theory + Practice Questions side-by-side) for CCAR-P Set 2 ── */
+    /* ── Parallel Split-View (Original Left Sidebar + Theory & Questions side-by-side) for CCAR-P Set 2 ── */
     if (db.meta.hasLectures && db.lectures && db.lectures[taskId]) {
       const lec = db.lectures[taskId];
-      const popHtml = lessonPickerOpen
-        ? `<div class="task-pop" id="task-pop" role="menu">
-            ${(db.study.domains || [])
-              .map((d) => {
-                const items = (d.tasks || [])
-                  .map((tk) => {
-                    const ts = taskStat(db, tk.id);
-                    const on = tk.id === taskId ? 'on' : '';
-                    return `<button type="button" class="task-pop-item ${on}" data-select-task="${esc(tk.id)}">
-                      <span class="tid">${esc(tk.id)}</span>
-                      <span>${esc(tk.t)}</span>
-                      <span class="tst ${ts.done ? 'done' : ''}">${ts.done ? '✓ ' : ''}${ts.correct}/${ts.total}</span>
-                    </button>`;
-                  })
-                  .join('');
-                return `<div class="task-pop-dom">Domain ${d.n} · ${esc(d.name)}</div>${items}`;
-              })
-              .join('')}
-          </div>`
-        : '';
-
-      return `<div class="split-wrap">
-        <div class="split-bar">
-          <div class="split-bar-l">
-            <button type="button" class="split-pick-btn" id="btn-split-pick" aria-expanded="${lessonPickerOpen}">
-              <span>☰</span>
-              <span class="sp-id">${esc(task.id)}</span>
-              <span class="sp-title">${esc(task.t)}</span>
-              <span>${lessonPickerOpen ? '▴' : '▾'}</span>
-            </button>
-            ${lec.readTime ? `<span class="split-meta">${esc(lec.readTime)} · ${qs.length} câu</span>` : ''}
-          </div>
-          <div class="split-bar-r">
-            <div class="split-modes" role="group" aria-label="Bố cục học bài">
-              <button type="button" data-split-mode="split" class="${lessonSplitMode === 'split' ? 'on' : ''}">50/50</button>
-              <button type="button" data-split-mode="read" class="${lessonSplitMode === 'read' ? 'on' : ''}">Đọc</button>
-              <button type="button" data-split-mode="prac" class="${lessonSplitMode === 'prac' ? 'on' : ''}">Đề</button>
+      return `<div class="lab split-lab">
+        ${renderRail(db, taskId)}
+        <div class="split-wrap">
+          <div class="split-bar">
+            <div class="split-bar-l">
+              <div class="split-cur">
+                <span class="sp-id">${esc(task.id)}</span>
+                <span class="sp-title">${esc(task.t)}</span>
+              </div>
+              ${lec.readTime ? `<span class="split-meta">${esc(lec.readTime)} · ${qs.length} câu</span>` : ''}
             </div>
-            <div class="split-nav">
-              <button type="button" class="btn sm" ${prevTask ? `data-select-task="${esc(prevTask.id)}"` : 'disabled'} title="Bài trước">←</button>
-              <span class="pgpos">${taskIdx + 1}/${db.tasksList.length}</span>
-              <button type="button" class="btn sm" ${nextTask ? `data-select-task="${esc(nextTask.id)}"` : 'disabled'} title="Bài tiếp">→</button>
-            </div>
-          </div>
-          ${popHtml}
-        </div>
-
-        <div class="split-mob-tabs" role="tablist">
-          <button type="button" data-mob-tab="lec" class="${lessonMobTab === 'lec' ? 'on' : ''}">📘 Lý thuyết</button>
-          <button type="button" data-mob-tab="q" class="${lessonMobTab === 'q' ? 'on' : ''}">✎ Câu hỏi (${qs.length})</button>
-        </div>
-
-        <div class="split-panes mode-${lessonSplitMode} mob-${lessonMobTab}">
-          <section class="pane pane-lec" id="pane-lec" aria-label="Bài giảng lý thuyết">
-            <div class="lec-inner">
-              ${renderLectureContent(db, taskId)}
-            </div>
-          </section>
-
-          <section class="pane pane-q" id="pane-q" aria-label="Câu hỏi thực hành theo bài">
-            <div class="sec-h" style="margin-top:0"><h2>Câu hỏi bài ${esc(task.id)}</h2></div>
-            <p class="sub">Các câu hỏi thật từ ngân hàng ${esc(db.meta.code)} kiểm tra đúng mục <b>${esc(task.id)}</b>. Cuộn độc lập với bài giảng bên trái.</p>
-            <div class="scorebar ${st.done ? 'done' : ''}">
-              <span class="sc">Đúng <b>${st.correct}/${st.total}</b> câu · Đã làm ${st.answered}/${st.total}</span>
-              <div class="qdots">${dotsHtml}</div>
-              <div class="acts">
-                <button type="button" class="btn sm" id="btn-reveal-all">${revealAllInTask ? 'Ẩn đáp án chưa làm' : 'Hiện tất cả đáp án'}</button>
-                ${st.answered > 0 ? `<button type="button" class="btn sm" id="btn-reset-task">Làm lại bài này</button>` : ''}
+            <div class="split-bar-r">
+              <div class="split-modes" role="group" aria-label="Bố cục học bài">
+                <button type="button" data-split-mode="split" class="${lessonSplitMode === 'split' ? 'on' : ''}">50/50</button>
+                <button type="button" data-split-mode="read" class="${lessonSplitMode === 'read' ? 'on' : ''}">Đọc</button>
+                <button type="button" data-split-mode="prac" class="${lessonSplitMode === 'prac' ? 'on' : ''}">Đề</button>
+              </div>
+              <div class="split-nav">
+                <button type="button" class="btn sm" ${prevTask ? `data-select-task="${esc(prevTask.id)}"` : 'disabled'} title="Bài trước">←</button>
+                <span class="pgpos">${taskIdx + 1}/${db.tasksList.length}</span>
+                <button type="button" class="btn sm" ${nextTask ? `data-select-task="${esc(nextTask.id)}"` : 'disabled'} title="Bài tiếp">→</button>
               </div>
             </div>
-            <div class="qlist">
-              ${qs.length ? qs.map((q, i) => renderQuestionCard(db, q, i, { forceReveal: revealAllInTask })).join('') : '<p class="sub">Chưa có câu hỏi gắn với mục này.</p>'}
-            </div>
-            ${pagerHtml}
-          </section>
+          </div>
+
+          <div class="split-panes mode-${lessonSplitMode}">
+            <section class="pane pane-lec" id="sec-guide" aria-label="Bài giảng lý thuyết">
+              <div class="lec-inner">
+                ${renderLectureContent(db, taskId)}
+              </div>
+            </section>
+
+            <section class="pane pane-q" id="sec-ques" aria-label="Câu hỏi thực hành theo bài">
+              <div class="sec-h" style="margin-top:0"><h2>Câu hỏi bài ${esc(task.id)}</h2></div>
+              <p class="sub">Các câu hỏi thật từ ngân hàng ${esc(db.meta.code)} kiểm tra đúng mục <b>${esc(task.id)}</b>. Cuộn độc lập với bài giảng bên trái.</p>
+              <div class="scorebar ${st.done ? 'done' : ''}">
+                <span class="sc">Đúng <b>${st.correct}/${st.total}</b> câu · Đã làm ${st.answered}/${st.total}</span>
+                <div class="qdots">${dotsHtml}</div>
+                <div class="acts">
+                  <button type="button" class="btn sm" id="btn-reveal-all">${revealAllInTask ? 'Ẩn đáp án chưa làm' : 'Hiện tất cả đáp án'}</button>
+                  ${st.answered > 0 ? `<button type="button" class="btn sm" id="btn-reset-task">Làm lại bài này</button>` : ''}
+                </div>
+              </div>
+              <div class="qlist">
+                ${qs.length ? qs.map((q, i) => renderQuestionCard(db, q, i, { forceReveal: revealAllInTask })).join('') : '<p class="sub">Chưa có câu hỏi gắn với mục này.</p>'}
+              </div>
+              ${pagerHtml}
+            </section>
+          </div>
         </div>
       </div>`;
     }
