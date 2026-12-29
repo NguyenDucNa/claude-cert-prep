@@ -431,34 +431,6 @@ body.at-list .tabs,body.at-list .crumb .sep,body.at-list .crumb .here{display:no
 .lec-body code{font-family:var(--mono);font-size:.86em;padding:1px 5px;border-radius:5px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink)}
 .lec-body pre{margin:12px 0;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--line-2);background:var(--surface-2);overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.58}
 .lec-body pre code{background:none;border:none;padding:0;font-size:inherit}
-.lec-body .lgoals{background:var(--ground);border:1px solid var(--line);border-radius:var(--r-md);padding:14px 16px;margin:0 0 18px}
-.lec-body .lgoals h2{margin:0 0 8px;padding:0;border:none;font-size:15px;font-family:var(--sans);font-weight:700;color:var(--acc)}
-.lec-body .lgoals ul{margin:0}
-.lec-body .ltable{margin:14px 0;border:1px solid var(--line-2);border-radius:var(--r-md);background:var(--ground);overflow-x:auto}
-.lec-body .ltable table{width:100%;border-collapse:collapse;font-size:13.5px;line-height:1.5}
-.lec-body .ltable th{background:var(--surface-2);color:var(--ink-2);font-weight:600;text-align:left;padding:8px 12px;border-bottom:1px solid var(--line-2)}
-.lec-body .ltable td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-.lec-body .ltable tr:last-child td{border-bottom:none}
-.lec-body .lcallout{margin:14px 0;padding:13px 16px;border-radius:var(--r-md);border:1px solid var(--line-2);border-left:4px solid var(--acc);background:var(--ground)}
-.lec-body .lcallout-bay-de{border-left-color:var(--bad)}
-.lec-body .lcallout-trong-de{border-left-color:var(--ok)}
-.lec-body .lcallout-label{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--acc);margin-bottom:6px}
-.lec-body .lcallout-bay-de .lcallout-label{color:var(--bad)}
-.lec-body .lcallout-trong-de .lcallout-label{color:var(--ok)}
-.lec-body .lcallout p:last-child{margin-bottom:0}
-.lec-body .ldfig{margin:16px 0;padding:14px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--ground)}
-.lec-body .ldcaption,.lec-body figcaption{font-size:12.5px;color:var(--ink-3);margin-top:8px;text-align:center}
-.lec-body .ldcols,.lec-body .ldcompare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.lec-body .ldcol{padding:12px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface)}
-.lec-body .ldtone-bad{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
-.lec-body .ldtone-good{border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
-.lec-body .ldcolhead,.lec-body .ldhead{font-size:13px;font-weight:700;margin-bottom:8px;color:var(--ink)}
-.lec-body .ldcbox,.lec-body .ldbox,.lec-body .ldnode{padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--ground);font-size:12.5px;margin:6px 0}
-.lec-body .ldarrow{text-align:center;font-size:12px;color:var(--ink-3);margin:4px 0}
-.lec-body .ldresult{margin-top:8px;padding:7px 10px;border-radius:8px;font-size:12.5px;font-weight:600;background:var(--surface-2)}
-.lec-body .lsources{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--ink-2)}
-.lec-body .lsources h2{border:none;padding:0;margin:0 0 8px;font-size:14px;font-family:var(--sans);font-weight:700}
-.lec-body svg{max-width:100%;height:auto}
 .lec-summary-tail{margin-top:22px;padding-top:16px;border-top:1px dashed var(--line-2)}
 
 /* ── Responsive ── */
