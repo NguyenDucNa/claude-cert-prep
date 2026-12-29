@@ -33,9 +33,12 @@ test('styles.css implements warm editorial Phiếu thi design system and multi-v
   assert.match(css, /\.qcell\{/);
   assert.match(css, /\.dom-chips\{/);
   assert.match(css, /\.task-drop\{/);
+  assert.match(css, /\.qtable\{/);
+  assert.match(css, /\.code-blk\{/);
+  assert.match(css, /\.icode\{/);
 });
 
-test('app.js supports all 3 certs, all 5 UX views, Practice sidebar picker, zero APIs, and valid JS', () => {
+test('app.js supports all 3 certs, all 5 UX views, Practice sidebar picker, rich formatting, zero APIs, and valid JS', () => {
   assert.match(js, /id:\s*'ccarp'/);
   assert.match(js, /id:\s*'ccdvp'/);
   assert.match(js, /id:\s*'ccarf'/);
@@ -46,6 +49,8 @@ test('app.js supports all 3 certs, all 5 UX views, Practice sidebar picker, zero
   assert.match(js, /id="btn-pf-task-drop"/);
   assert.match(js, /data-pf-task=/);
   assert.match(js, /id="exam-dom"/);
+  assert.match(js, /function formatRichText\(/);
+  assert.match(js, /function extractPipeTable\(/);
   for (const fn of ['renderHome', 'renderLessons', 'renderPractice', 'renderCards', 'renderReview']) {
     assert.match(js, new RegExp(`function ${fn}\\(`), `missing ${fn}`);
   }

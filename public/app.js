@@ -58,6 +58,189 @@
   const esc = (s) =>
     String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  function findBalancedJson(str, fromIdx) {
+    const start = str.indexOf('{', fromIdx);
+    if (start === -1) return null;
+    let depth = 0;
+    let inStr = false;
+    let escaped = false;
+    for (let i = start; i < str.length; i++) {
+      const ch = str[i];
+      if (inStr) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') inStr = true;
+      else if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) {
+          const raw = str.slice(start, i + 1);
+          try {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              return { start, end: i + 1, raw, parsed };
+            }
+          } catch {}
+          return findBalancedJson(str, start + 1);
+        }
+      }
+    }
+    return null;
+  }
+
+  function highlightPlainSegment(text) {
+    return esc(text).replace(/\b([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\b/g, '<code class="icode">$1</code>');
+  }
+
+  function formatInline(raw) {
+    const str = String(raw == null ? '' : raw);
+    if (!str) return '';
+    // Split on backtick spans first so code inside `...` is preserved verbatim
+    const chunks = str.split(/(`[^`]+`)/g);
+    return chunks
+      .map((chunk) => {
+        if (chunk.length >= 2 && chunk.startsWith('`') && chunk.endsWith('`')) {
+          return `<code class="icode">${esc(chunk.slice(1, -1))}</code>`;
+        }
+        // Highlight inline JSON objects inside non-backtick text
+        let out = '';
+        let pos = 0;
+        while (pos < chunk.length) {
+          const hit = findBalancedJson(chunk, pos);
+          if (!hit) {
+            out += highlightPlainSegment(chunk.slice(pos));
+            break;
+          }
+          out += highlightPlainSegment(chunk.slice(pos, hit.start));
+          out += `<code class="icode">${esc(hit.raw)}</code>`;
+          pos = hit.end;
+        }
+        return out;
+      })
+      .join('');
+  }
+
+  function renderHtmlTable(headers, rows) {
+    const isMetric = (v) => /^\s*[<>~±$€]?\d[\d.,]*(\s*(%|ms|s|m|h|KB|MB|GB|TB|tokens?|req\/s))?\s*$/i.test(v);
+    const colIsNum = headers.map((_, ci) => rows.length > 0 && rows.every((r) => isMetric(r[ci] || '')));
+    const thead = `<thead><tr>${headers
+      .map((h, ci) => `<th${colIsNum[ci] ? ' class="num"' : ''}>${formatInline(h)}</th>`)
+      .join('')}</tr></thead>`;
+    const tbody = `<tbody>${rows
+      .map(
+        (r) =>
+          `<tr>${r
+            .map((cell, ci) => `<td${colIsNum[ci] ? ' class="num"' : ''}>${formatInline(cell)}</td>`)
+            .join('')}</tr>`
+      )
+      .join('')}</tbody>`;
+    return `<div class="qtable-wrap"><table class="qtable">${thead}${tbody}</table></div>`;
+  }
+
+  function extractPipeTable(str) {
+    if ((str.match(/\|/g) || []).length < 4) return null;
+    // 1. Multi-line Markdown pipe table
+    if (str.includes('\n')) {
+      const lines = str.split('\n');
+      const start = lines.findIndex((l) => l.includes('|'));
+      if (start !== -1) {
+        let end = start;
+        while (end < lines.length && lines[end].includes('|')) end++;
+        const tblLines = lines
+          .slice(start, end)
+          .map((l) => l.trim().replace(/^\||\|$/g, ''))
+          .filter((l) => !/^[-:\s|]+$/.test(l));
+        if (tblLines.length >= 2) {
+          const parsed = tblLines.map((l) => l.split('|').map((c) => c.trim()));
+          const cols = parsed[0].length;
+          if (cols >= 2 && parsed.every((r) => r.length === cols)) {
+            return {
+              before: lines.slice(0, start).join('\n').trim(),
+              headers: parsed[0],
+              rows: parsed.slice(1),
+              after: lines.slice(end).join('\n').trim(),
+            };
+          }
+        }
+      }
+    }
+    // 2. Flattened single-line pipe table (e.g. "Effort | Accuracy | p99 time low | 95.8% | 2.4 s medium | ...")
+    const firstPipe = str.indexOf('|');
+    const prefix = str.slice(0, firstPipe);
+    const lastBreak = Math.max(prefix.lastIndexOf('. '), prefix.lastIndexOf(': '));
+    const before = lastBreak !== -1 ? str.slice(0, lastBreak + 1).trim() : '';
+    const rest = (lastBreak !== -1 ? str.slice(lastBreak + 2) : str).trim();
+    const parts = rest.split('|').map((p) => p.trim());
+    if (parts.length < 5) return null;
+
+    let after = '';
+    const lastPart = parts[parts.length - 1];
+    const tailMatch = lastPart.match(/^(.+?\d+(?:\.\d+)?(?:\s*(?:%|ms|s|MB|GB|KB))?)\s+([A-ZÀ-Ỹ].*[?.!])$/);
+    if (tailMatch) {
+      parts[parts.length - 1] = tailMatch[1].trim();
+      after = tailMatch[2].trim();
+    }
+
+    const boundaryRe = /^(.+?\d+(?:\.\d+)?(?:\s*(?:%|ms|s|MB|GB|KB)))\s+([A-Za-zÀ-ỹ0-9_-]+)$/;
+    const splitIdxs = [];
+    for (let i = 1; i < parts.length - 1; i++) {
+      if (boundaryRe.test(parts[i])) splitIdxs.push(i);
+    }
+    if (!splitIdxs.length) return null;
+
+    const step = splitIdxs.length >= 2 ? splitIdxs[1] - splitIdxs[0] : parts.length - 1 - splitIdxs[0];
+    const cols = step + 1;
+    if (cols < 2 || cols > 8 || (parts.length - 1) % step !== 0) return null;
+
+    const flatCells = [];
+    for (let i = 0; i < parts.length; i++) {
+      if (i > 0 && i < parts.length - 1 && i % step === 0) {
+        const m = parts[i].match(boundaryRe);
+        if (m) {
+          flatCells.push(m[1].trim(), m[2].trim());
+        } else {
+          // Header-to-row-1 boundary: split off the last token as row 1's first column
+          const hm = parts[i].match(/^(.+?)\s+([A-Za-zÀ-ỹ0-9_-]+)$/);
+          if (!hm) return null;
+          flatCells.push(hm[1].trim(), hm[2].trim());
+        }
+      } else {
+        flatCells.push(parts[i]);
+      }
+    }
+    if (flatCells.length < cols * 2 || flatCells.length % cols !== 0) return null;
+    const headers = flatCells.slice(0, cols);
+    const rows = [];
+    for (let i = cols; i < flatCells.length; i += cols) {
+      rows.push(flatCells.slice(i, i + cols));
+    }
+    return { before, headers, rows, after };
+  }
+
+  function formatRichText(raw, opts = {}) {
+    const str = String(raw == null ? '' : raw);
+    if (!str) return '';
+    if (!opts.block) return formatInline(str);
+
+    const tbl = extractPipeTable(str);
+    if (tbl) {
+      return `${tbl.before ? `<span>${formatInline(tbl.before)}</span>` : ''}${renderHtmlTable(tbl.headers, tbl.rows)}${tbl.after ? `<span class="qtail">${formatInline(tbl.after)}</span>` : ''}`;
+    }
+
+    const jHit = findBalancedJson(str, 0);
+    if (jHit && jHit.raw.length >= 80) {
+      const before = str.slice(0, jHit.start).trim();
+      const after = str.slice(jHit.end).trim();
+      const pretty = JSON.stringify(jHit.parsed, null, 2);
+      return `${before ? `<span>${formatInline(before)}</span>` : ''}<pre class="code-blk"><code>${esc(pretty)}</code></pre>${after ? `<span class="qtail">${formatInline(after)}</span>` : ''}`;
+    }
+
+    return formatInline(str);
+  }
+
   const shuffle = (arr) => {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -313,7 +496,7 @@
 
     let scnHtml = '';
     if (q.s) {
-      scnHtml = `<div class="qscn"><b>Tình huống</b><div>${esc(q.s)}</div>${isBi && vq.s ? `<span class="vi">${esc(vq.s)}</span>` : ''}</div>`;
+      scnHtml = `<div class="qscn"><b>Tình huống</b><div>${formatRichText(q.s, { block: true })}</div>${isBi && vq.s ? `<span class="vi">${formatRichText(vq.s, { block: true })}</span>` : ''}</div>`;
     }
 
     const optsHtml = (q.o || [])
@@ -338,14 +521,14 @@
         }
         const viOptRaw = isBi && vq.o && vq.o[i];
         const viOptText = Array.isArray(viOptRaw) ? viOptRaw[1] : viOptRaw;
-        const viOpt = viOptText ? `<span class="ovi">${esc(viOptText)}</span>` : '';
+        const viOpt = viOptText ? `<span class="ovi">${formatRichText(viOptText)}</span>` : '';
         const whyOpt =
           showResult && !isCorrect && q.x && q.x[letter]
-            ? `<span class="owhy"><b>Vì sao sai:</b> ${esc(q.x[letter])}</span>`
+            ? `<span class="owhy"><b>Vì sao sai:</b> ${formatRichText(q.x[letter])}</span>`
             : '';
         return `<li><button type="button" class="${cls}" data-pick="${q.n}" data-l="${letter}" ${showResult && !opts.examMode ? 'disabled' : ''}>
           <span class="k">${letter}</span>
-          <span class="otxt">${esc(text)}${viOpt}${whyOpt}</span>
+          <span class="otxt">${formatRichText(text)}${viOpt}${whyOpt}</span>
           <span class="mark">${mark}</span>
         </button></li>`;
       })
@@ -360,9 +543,9 @@
         : `<div class="verdict ok">Đáp án đúng: ${q.a}</div>`;
       feedbackHtml = `${verdictHtml}
         <div class="reveal">
-          ${linkInfo && linkInfo.d ? `<div class="sig"><b>Dấu hiệu nhận biết:</b> ${esc(linkInfo.d)}</div>` : ''}
-          ${q.w ? `<div><span class="lbl">Vì sao ${q.a} đúng</span><p>${esc(q.w)}</p></div>` : ''}
-          ${q.k ? `<div class="memo"><b>Ghi nhớ:</b> ${esc(q.k)}</div>` : ''}
+          ${linkInfo && linkInfo.d ? `<div class="sig"><b>Dấu hiệu nhận biết:</b> ${formatRichText(linkInfo.d)}</div>` : ''}
+          ${q.w ? `<div><span class="lbl">Vì sao ${q.a} đúng</span><p>${formatRichText(q.w)}</p></div>` : ''}
+          ${q.k ? `<div class="memo"><b>Ghi nhớ:</b> ${formatRichText(q.k)}</div>` : ''}
         </div>`;
     }
 
@@ -379,7 +562,7 @@
         ${taskTag}
       </div>
       ${scnHtml}
-      <div class="qstem">${esc(q.q)}${isBi && vq.q ? `<span class="vi">${esc(vq.q)}</span>` : ''}</div>
+      <div class="qstem">${formatRichText(q.q, { block: true })}${isBi && vq.q ? `<span class="vi">${formatRichText(vq.q, { block: true })}</span>` : ''}</div>
       <ul class="opts">${optsHtml}</ul>
       ${feedbackHtml}
     </article>`;
