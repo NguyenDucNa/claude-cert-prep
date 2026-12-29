@@ -29,12 +29,18 @@ test('styles.css implements warm editorial Phiếu thi design system and multi-v
   assert.match(css, /\.rail\{/);
   assert.match(css, /\.scorebar\{/);
   assert.match(css, /\.card3d\{/);
+  assert.match(css, /\.qgrid\{/);
+  assert.match(css, /\.qcell\{/);
 });
 
-test('app.js supports all 3 certs, all 5 UX views, zero backend APIs, and valid JS syntax', () => {
+test('app.js supports all 3 certs, all 5 UX views, Practice sidebar picker, zero APIs, and valid JS', () => {
   assert.match(js, /id:\s*'ccarp'/);
   assert.match(js, /id:\s*'ccdvp'/);
   assert.match(js, /id:\s*'ccarf'/);
+  assert.match(js, /data-q-jump=/);
+  assert.match(js, /data-exam-jump=/);
+  assert.match(js, /id="pf-dom"/);
+  assert.match(js, /id="exam-dom"/);
   for (const fn of ['renderHome', 'renderLessons', 'renderPractice', 'renderCards', 'renderReview']) {
     assert.match(js, new RegExp(`function ${fn}\\(`), `missing ${fn}`);
   }

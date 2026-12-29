@@ -126,9 +126,9 @@
   const DB = {}; // { [certId]: { data, byN, vi, study, link, tasksList, byTask, taskToDom, gloss } }
   let railMobileOpen = false;
   let revealAllInTask = false;
-  let practiceMode = 'setup'; // 'setup' | 'exam' | 'quick' | 'exam-done'
-  let practiceFilter = { dom: '', set: 'wrong', shuf: true };
-  let examSession = null; // { certId, qs, picks, left, done, timer }
+  let practiceMode = 'quick'; // 'quick' | 'exam' | 'exam-done'
+  let practiceFilter = { dom: '', set: 'all', shuf: false };
+  let examSession = null; // { certId, qs, picks, i, dom, left, done, timer }
   let quickSession = null; // { certId, qs, i, revealed: {} }
   let cardDeck = { sig: '', queue: [], idx: 0, flip: false, filter: 'due' };
   let reviewFilter = { q: '', dom: '', st: 'all', openN: null };
@@ -651,6 +651,8 @@
       certId: db.meta.id,
       qs: shuffle(chosen),
       picks: {},
+      i: 0,
+      dom: '',
       left: db.meta.mins * 60,
       done: false,
       timer: null,
@@ -684,8 +686,7 @@
     window.scrollTo(0, 0);
   }
 
-  function startQuickPractice(db, overrides) {
-    if (overrides) Object.assign(practiceFilter, overrides);
+  function buildQuickList(db) {
     const ans = getAnswers(db.meta.id);
     let list = db.data.filter((q) => {
       if (practiceFilter.dom && !q.dom.startsWith(`Lĩnh vực ${practiceFilter.dom} `)) return false;
@@ -695,6 +696,12 @@
       return true;
     });
     if (practiceFilter.shuf) list = shuffle(list);
+    return list;
+  }
+
+  function startQuickPractice(db, overrides) {
+    if (overrides) Object.assign(practiceFilter, overrides);
+    const list = buildQuickList(db);
     quickSession = { certId: db.meta.id, qs: list, i: 0, revealed: {} };
     practiceMode = 'quick';
     render();
@@ -702,31 +709,73 @@
   }
 
   function renderPractice(db) {
+    // 1. Mock Exam mode (2-column: left timer + Domain filter + 60-cell picker, right focused question)
     if (practiceMode === 'exam' && examSession && examSession.certId === db.meta.id) {
       const answeredCount = Object.keys(examSession.picks).length;
-      const dots = examSession.qs
-        .map((q, i) => `<a class="qdot ${examSession.picks[q.n] ? 'ok' : ''}" href="#q-${q.n}">${i + 1}</a>`)
+      const pct = examSession.qs.length ? Math.round((answeredCount / examSession.qs.length) * 100) : 0;
+      const curQ = examSession.qs[examSession.i] || examSession.qs[0];
+      const domOpts = (db.study.domains || [])
+        .map((d) => {
+          const cnt = examSession.qs.filter((q) => q.dom.startsWith(`Lĩnh vực ${d.n} `)).length;
+          return `<option value="${d.n}" ${String(examSession.dom) === String(d.n) ? 'selected' : ''}>D${d.n} · ${esc(d.name)} (${cnt})</option>`;
+        })
         .join('');
-      return `<div class="prac-wrap">
-        <div class="exam-bar">
-          <span class="timer ${examSession.left < 300 ? 'low' : ''}" id="exam-timer">${fmtTime(examSession.left)}</span>
-          <span class="sc">Đã chọn <b>${answeredCount}/${examSession.qs.length}</b> câu</span>
-          <div style="margin-left:auto;display:flex;gap:8px">
-            <button type="button" class="btn sm" id="btn-exam-cancel">Thoát</button>
-            <button type="button" class="btn sm primary" id="btn-exam-submit">Nộp bài &amp; Chấm điểm</button>
+      const gridHtml = examSession.qs
+        .map((q, i) => {
+          if (examSession.dom && !q.dom.startsWith(`Lĩnh vực ${examSession.dom} `)) return '';
+          const cls = `qcell${examSession.picks[q.n] ? ' picked' : ''}${i === examSession.i ? ' cur' : ''}`;
+          return `<button type="button" class="${cls}" data-exam-jump="${i}" title="Câu ${i + 1} (#${q.n})">${i + 1}</button>`;
+        })
+        .join('');
+
+      return `<div class="lab">
+        <aside class="rail" id="rail" style="--c:${db.meta.color}">
+          <div class="rcert">
+            <div class="prail-lbl">Thi thử mô phỏng · ${esc(db.meta.code)}</div>
+            <div class="timer ${examSession.left < 300 ? 'low' : ''}" id="exam-timer">${fmtTime(examSession.left)}</div>
+            <div class="rprog">
+              <span class="bar"><i style="width:${pct}%"></i></span>
+              <span>Đã chọn <b>${answeredCount}/${examSession.qs.length}</b> câu</span>
+            </div>
           </div>
-          <div class="qdots" style="width:100%">${dots}</div>
+          <button type="button" class="rail-toggle" id="rail-toggle">
+            <span>Câu ${examSession.i + 1}/${examSession.qs.length} · Chọn câu</span>
+            <span>${railMobileOpen ? 'Đóng ▴' : 'Danh sách ▾'}</span>
+          </button>
+          <div class="rail-list ${railMobileOpen ? '' : 'collapsed'}">
+            <div class="prail-blk">
+              <span class="prail-lbl">Lọc theo Domain</span>
+              <select id="exam-dom">
+                <option value="">Tất cả Domain (${examSession.qs.length})</option>
+                ${domOpts}
+              </select>
+            </div>
+            <div class="prail-blk">
+              <span class="prail-lbl">Chọn nhanh câu hỏi</span>
+              <div class="qgrid">${gridHtml}</div>
+            </div>
+            <div class="prail-acts">
+              <button type="button" class="btn primary sm" id="btn-exam-submit">Nộp bài &amp; Chấm điểm</button>
+              <button type="button" class="btn sm" id="btn-exam-cancel">Thoát về luyện câu</button>
+            </div>
+          </div>
+        </aside>
+        <div class="lab-main">
+          <div class="exam-bar">
+            <span class="sc">Câu <b>${examSession.i + 1} / ${examSession.qs.length}</b> · #${curQ.n}</span>
+            <div style="margin-left:auto;display:flex;gap:8px">
+              <button type="button" class="btn sm" id="btn-exam-prev" ${examSession.i === 0 ? 'disabled' : ''}>← Câu trước</button>
+              <button type="button" class="btn sm primary" id="btn-exam-next" ${examSession.i >= examSession.qs.length - 1 ? 'disabled' : ''}>Câu tiếp →</button>
+            </div>
+          </div>
+          <section class="sec">
+            ${renderQuestionCard(db, curQ, examSession.i, { examMode: true, customPick: examSession.picks[curQ.n] || null, showDom: true })}
+          </section>
         </div>
-        <section class="sec">
-          <div class="qlist">
-            ${examSession.qs
-              .map((q, i) => renderQuestionCard(db, q, i, { examMode: true, customPick: examSession.picks[q.n] || null, showDom: true }))
-              .join('')}
-          </div>
-        </section>
       </div>`;
     }
 
+    // 2. Mock Exam results
     if (practiceMode === 'exam-done' && examSession && examSession.certId === db.meta.id) {
       let ok = 0;
       let bad = 0;
@@ -742,7 +791,7 @@
         <section class="sec">
           <div class="sec-h">
             <h2>Kết quả thi thử ${esc(db.meta.code)}</h2>
-            <button type="button" class="btn primary sm" id="btn-practice-back">← Quay lại chọn chế độ</button>
+            <button type="button" class="btn primary sm" id="btn-practice-back">← Quay lại luyện đề</button>
           </div>
           <div class="stats4">
             <div><b>${pct}%</b><span>Tỷ lệ đúng</span></div>
@@ -766,71 +815,103 @@
       </div>`;
     }
 
-    if (practiceMode === 'quick' && quickSession && quickSession.certId === db.meta.id) {
-      if (!quickSession.qs.length) {
-        return `<div class="prac-wrap">
-          <section class="sec" style="text-align:center;padding:44px 24px">
-            <h2>Không có câu hỏi nào khớp bộ lọc</h2>
-            <p class="sub" style="margin:10px auto 18px">Tuyệt vời — bạn không còn câu nào trong nhóm này!</p>
-            <button type="button" class="btn primary" id="btn-practice-back">← Chọn bộ lọc khác</button>
-          </section>
-        </div>`;
-      }
-      const q = quickSession.qs[quickSession.i];
-      return `<div class="prac-wrap">
-        <div class="exam-bar">
-          <button type="button" class="btn sm" id="btn-practice-back">← Bộ lọc</button>
-          <span class="sc">Câu <b>${quickSession.i + 1} / ${quickSession.qs.length}</b></span>
-          <div style="margin-left:auto;display:flex;gap:8px">
+    // 3. Default: 2-column Interactive Practice (left sidebar with Domain filter + status filter + question grid)
+    if (!quickSession || quickSession.certId !== db.meta.id) {
+      quickSession = { certId: db.meta.id, qs: buildQuickList(db), i: 0, revealed: {} };
+    }
+    if (quickSession.i >= quickSession.qs.length) quickSession.i = Math.max(0, quickSession.qs.length - 1);
+
+    const ans = getAnswers(db.meta.id);
+    const domPool = db.data.filter((q) => !practiceFilter.dom || q.dom.startsWith(`Lĩnh vực ${practiceFilter.dom} `));
+    let domOk = 0;
+    let domWrong = 0;
+    domPool.forEach((q) => {
+      const a = ans[q.n];
+      if (a) a.ok ? domOk++ : domWrong++;
+    });
+    const domUnseen = domPool.length - domOk - domWrong;
+    const domPct = domPool.length ? Math.round((domOk / domPool.length) * 100) : 0;
+
+    const domOpts = (db.study.domains || [])
+      .map((d) => {
+        const cnt = db.data.filter((q) => q.dom.startsWith(`Lĩnh vực ${d.n} `)).length;
+        return `<option value="${d.n}" ${String(practiceFilter.dom) === String(d.n) ? 'selected' : ''}>D${d.n} · ${esc(d.name)} (${cnt})</option>`;
+      })
+      .join('');
+
+    const gridHtml = quickSession.qs
+      .map((q, i) => {
+        const a = ans[q.n];
+        const stCls = a ? (a.ok ? ' ok' : ' bad') : '';
+        const curCls = i === quickSession.i ? ' cur' : '';
+        return `<button type="button" class="qcell${stCls}${curCls}" data-q-jump="${i}" title="Câu ${i + 1} (#${q.n})">${i + 1}</button>`;
+      })
+      .join('');
+
+    const curQ = quickSession.qs[quickSession.i];
+    const rightHtml = curQ
+      ? `<div class="exam-bar">
+          <span class="sc">Câu <b>${quickSession.i + 1} / ${quickSession.qs.length}</b> · #${curQ.n}</span>
+          <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn sm" id="btn-q-reveal">${quickSession.revealed[curQ.n] ? 'Ẩn đáp án' : 'Xem đáp án'}</button>
             <button type="button" class="btn sm" id="btn-q-prev" ${quickSession.i === 0 ? 'disabled' : ''}>← Trước</button>
             <button type="button" class="btn sm primary" id="btn-q-next" ${quickSession.i >= quickSession.qs.length - 1 ? 'disabled' : ''}>Tiếp →</button>
           </div>
         </div>
         <section class="sec">
-          ${renderQuestionCard(db, q, quickSession.i, { showDom: true, showTaskLink: true, forceReveal: Boolean(quickSession.revealed[q.n]) })}
-        </section>
-      </div>`;
-    }
+          ${renderQuestionCard(db, curQ, quickSession.i, {
+            showDom: true,
+            showTaskLink: true,
+            forceReveal: Boolean(quickSession.revealed[curQ.n]),
+          })}
+        </section>`
+      : `<section class="sec" style="text-align:center;padding:48px 24px">
+          <h2>Không có câu nào khớp bộ lọc</h2>
+          <p class="sub" style="margin:10px auto 0">Hãy đổi bộ lọc Domain hoặc trạng thái ở cột bên trái để tiếp tục luyện tập.</p>
+        </section>`;
 
-    // Setup screen
-    const sum = certSummary(db.meta.id);
-    const unseen = sum.totalQ - sum.answered;
-    const domOpts = (db.study.domains || [])
-      .map((d) => `<option value="${d.n}" ${String(practiceFilter.dom) === String(d.n) ? 'selected' : ''}>Domain ${d.n} — ${esc(d.name)} (${d.w}%)</option>`)
-      .join('');
-
-    return `<div class="prac-wrap">
-      <section class="sec">
-        <div class="crumbs"><span class="ccode"><span class="dot" style="--c:${db.meta.color}"></span>${esc(db.meta.code)}</span><span>·</span><span>Luyện đề &amp; Thi thử</span></div>
-        <h1>Thi thử mô phỏng</h1>
-        <p class="sub">Đề ${db.meta.n} câu bốc theo đúng tỷ trọng từng Domain của kỳ thi thật, đếm ngược ${db.meta.mins} phút. Chỉ chấm điểm sau khi nộp bài.</p>
-        <button type="button" class="btn primary" id="btn-start-exam">Bắt đầu đề thi ${db.meta.n} câu (${db.meta.mins} phút) →</button>
-      </section>
-
-      <section class="sec">
-        <h2>Luyện nhanh theo bộ lọc</h2>
-        <p class="sub">Chấm điểm và hiện giải thích ngay sau mỗi câu — rất hợp để xử lý câu đang sai hoặc ôn gấp theo từng Domain.</p>
-        <div class="setup-grid">
-          <div>
-            <div style="font-size:13px;font-weight:600;color:var(--ink-2);margin-bottom:6px">Tập câu hỏi</div>
-            <div class="seg" id="pf-set">
-              <button type="button" data-set="wrong" class="${practiceFilter.set === 'wrong' ? 'on' : ''}">Câu đang sai (${sum.wrong})</button>
-              <button type="button" data-set="unseen" class="${practiceFilter.set === 'unseen' ? 'on' : ''}">Câu chưa làm (${unseen})</button>
-              <button type="button" data-set="all" class="${practiceFilter.set === 'all' ? 'on' : ''}">Tất cả (${sum.totalQ})</button>
-            </div>
-          </div>
-          <div>
-            <div style="font-size:13px;font-weight:600;color:var(--ink-2);margin-bottom:6px">Lọc theo Domain</div>
-            <select id="pf-dom" style="max-width:100%;width:440px">
-              <option value="">Tất cả Domain</option>
-              ${domOpts}
-            </select>
-          </div>
-          <div>
-            <button type="button" class="btn dark" id="btn-start-quick">Bắt đầu luyện nhanh →</button>
+    return `<div class="lab">
+      <aside class="rail" id="rail" style="--c:${db.meta.color}">
+        <div class="rcert">
+          <div class="rname">Luyện đề · ${esc(db.meta.code)}</div>
+          <div class="rprog">
+            <span class="bar"><i style="width:${domPct}%"></i></span>
+            <span>Đúng ${domOk}/${domPool.length} · Sai ${domWrong} · Chưa ${domUnseen}</span>
           </div>
         </div>
-      </section>
+        <button type="button" class="rail-toggle" id="rail-toggle">
+          <span>${curQ ? `Câu ${quickSession.i + 1}/${quickSession.qs.length} · Lọc & chọn câu` : 'Bộ lọc & danh sách câu'}</span>
+          <span>${railMobileOpen ? 'Đóng ▴' : 'Mở ▾'}</span>
+        </button>
+        <div class="rail-list ${railMobileOpen ? '' : 'collapsed'}">
+          <div class="prail-blk">
+            <span class="prail-lbl">Lọc theo Domain</span>
+            <select id="pf-dom">
+              <option value="">Tất cả Domain (${db.data.length})</option>
+              ${domOpts}
+            </select>
+            <div class="pstat-pills" id="pf-set">
+              <button type="button" data-set="all" class="${practiceFilter.set === 'all' ? 'on' : ''}">Tất cả (${domPool.length})</button>
+              <button type="button" data-set="wrong" class="${practiceFilter.set === 'wrong' ? 'on' : ''}">Sai (${domWrong})</button>
+              <button type="button" data-set="unseen" class="${practiceFilter.set === 'unseen' ? 'on' : ''}">Chưa (${domUnseen})</button>
+            </div>
+          </div>
+          <div class="prail-blk">
+            <span class="prail-lbl">Chọn câu (${quickSession.qs.length})</span>
+            <div class="qgrid">${gridHtml || '<span style="grid-column:1/-1;font-size:12.5px;color:var(--ink-3)">Trống</span>'}</div>
+            <div class="prail-leg">
+              <span><i style="background:var(--ok)"></i>Đúng</span>
+              <span><i style="background:var(--bad)"></i>Sai</span>
+              <span><i style="border:1.5px solid var(--acc)"></i>Đang xem</span>
+            </div>
+          </div>
+          <div class="prail-acts">
+            <button type="button" class="btn sm" id="btn-q-shuf">${practiceFilter.shuf ? '🔀 Đang đảo thứ tự' : '⇅ Đảo thứ tự câu'}</button>
+            <button type="button" class="btn primary sm" id="btn-start-exam">⏱ Thi thử ${db.meta.n} câu (${db.meta.mins}p)</button>
+          </div>
+        </div>
+      </aside>
+      <div class="lab-main">${rightHtml}</div>
     </div>`;
   }
 
@@ -1069,7 +1150,7 @@
     document.getElementById('tabs').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-view]');
       if (!b) return;
-      if (b.dataset.view === 'practice') practiceMode = 'setup';
+      if (b.dataset.view === 'practice' && practiceMode !== 'exam') practiceMode = 'quick';
       navigate(b.dataset.view);
     });
 
@@ -1089,7 +1170,7 @@
       // Home: open cert
       const openBtn = t.closest('[data-open-cert]');
       if (openBtn) {
-        if (openBtn.dataset.openView === 'practice') practiceMode = 'setup';
+        if (openBtn.dataset.openView === 'practice') practiceMode = 'quick';
         navigate(openBtn.dataset.openView || 'lessons', openBtn.dataset.openCert);
         return;
       }
@@ -1200,19 +1281,54 @@
       }
       if (t.closest('#btn-exam-cancel') || t.closest('#btn-practice-back')) {
         stopExamTimer();
-        practiceMode = 'setup';
-        render();
+        practiceMode = 'quick';
+        const db = await loadCert(state.cert);
+        startQuickPractice(db);
         return;
       }
       const pfSetBtn = t.closest('#pf-set button[data-set]');
       if (pfSetBtn) {
-        practiceFilter.set = pfSetBtn.dataset.set;
+        const db = await loadCert(state.cert);
+        startQuickPractice(db, { set: pfSetBtn.dataset.set });
+        return;
+      }
+      if (t.closest('#btn-q-shuf')) {
+        const db = await loadCert(state.cert);
+        startQuickPractice(db, { shuf: !practiceFilter.shuf });
+        return;
+      }
+      if (t.closest('#btn-q-reveal') && quickSession && quickSession.qs[quickSession.i]) {
+        const qn = quickSession.qs[quickSession.i].n;
+        quickSession.revealed[qn] = !quickSession.revealed[qn];
         render();
         return;
       }
-      if (t.closest('#btn-start-quick')) {
-        const db = await loadCert(state.cert);
-        startQuickPractice(db);
+      const qJump = t.closest('button[data-q-jump]');
+      if (qJump && quickSession) {
+        quickSession.i = Number(qJump.dataset.qJump);
+        railMobileOpen = false;
+        render();
+        window.scrollTo(0, 0);
+        return;
+      }
+      const examJump = t.closest('button[data-exam-jump]');
+      if (examJump && examSession) {
+        examSession.i = Number(examJump.dataset.examJump);
+        railMobileOpen = false;
+        render();
+        window.scrollTo(0, 0);
+        return;
+      }
+      if (t.closest('#btn-exam-prev') && examSession && examSession.i > 0) {
+        examSession.i--;
+        render();
+        window.scrollTo(0, 0);
+        return;
+      }
+      if (t.closest('#btn-exam-next') && examSession && examSession.i < examSession.qs.length - 1) {
+        examSession.i++;
+        render();
+        window.scrollTo(0, 0);
         return;
       }
       if (t.closest('#btn-q-prev') && quickSession && quickSession.i > 0) {
@@ -1278,7 +1394,7 @@
         const db = await loadCert(state.cert);
         state.view = 'practice';
         saveState();
-        startQuickPractice(db, { dom: '', set: 'wrong', shuf: true });
+        startQuickPractice(db, { dom: '', set: 'wrong', shuf: false });
         return;
       }
       if (t.closest('#rev-reset-all')) {
@@ -1305,9 +1421,20 @@
       }
     });
 
-    viewEl.addEventListener('change', (e) => {
+    viewEl.addEventListener('change', async (e) => {
       if (e.target.id === 'pf-dom') {
-        practiceFilter.dom = e.target.value;
+        const db = await loadCert(state.cert);
+        startQuickPractice(db, { dom: e.target.value });
+      } else if (e.target.id === 'exam-dom' && examSession) {
+        examSession.dom = e.target.value;
+        if (examSession.dom) {
+          const curQ = examSession.qs[examSession.i];
+          if (!curQ || !curQ.dom.startsWith(`Lĩnh vực ${examSession.dom} `)) {
+            const firstIdx = examSession.qs.findIndex((q) => q.dom.startsWith(`Lĩnh vực ${examSession.dom} `));
+            if (firstIdx >= 0) examSession.i = firstIdx;
+          }
+        }
+        render();
       } else if (e.target.id === 'lk-dom') {
         reviewFilter.dom = e.target.value;
         reviewFilter.openN = null;
@@ -1337,12 +1464,30 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      if (state.view === 'cards' && e.code === 'Space' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+      if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+      if (state.view === 'cards' && e.code === 'Space') {
         const card = document.getElementById('fc-card');
         if (card) {
           e.preventDefault();
           cardDeck.flip = !cardDeck.flip;
           card.classList.toggle('flip', cardDeck.flip);
+        }
+      } else if (state.view === 'practice' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        const dir = e.key === 'ArrowRight' ? 1 : -1;
+        if (practiceMode === 'quick' && quickSession && quickSession.qs.length) {
+          const next = quickSession.i + dir;
+          if (next >= 0 && next < quickSession.qs.length) {
+            quickSession.i = next;
+            render();
+            window.scrollTo(0, 0);
+          }
+        } else if (practiceMode === 'exam' && examSession && examSession.qs.length) {
+          const next = examSession.i + dir;
+          if (next >= 0 && next < examSession.qs.length) {
+            examSession.i = next;
+            render();
+            window.scrollTo(0, 0);
+          }
         }
       }
     });
