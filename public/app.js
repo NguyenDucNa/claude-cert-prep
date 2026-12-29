@@ -565,7 +565,7 @@
       .map((q, i) => {
         const a = ans[q.n];
         const cls = a ? (a.ok ? 'ok' : 'bad') : '';
-        return `<a class="qdot ${cls}" href="#q-${q.n}" title="Câu ${i + 1} (#${q.n})">${i + 1}</a>`;
+        return `<a class="qdot ${cls}" href="#q-${q.n}" title="Câu #${q.n} (${i + 1}/${qs.length})">${q.n}</a>`;
       })
       .join('');
 
@@ -724,7 +724,7 @@
         .map((q, i) => {
           if (examSession.dom && !q.dom.startsWith(`Lĩnh vực ${examSession.dom} `)) return '';
           const cls = `qcell${examSession.picks[q.n] ? ' picked' : ''}${i === examSession.i ? ' cur' : ''}`;
-          return `<button type="button" class="${cls}" data-exam-jump="${i}" title="Câu ${i + 1} (#${q.n})">${i + 1}</button>`;
+          return `<button type="button" class="${cls}" data-exam-jump="${i}" title="Câu #${q.n} (${i + 1}/${examSession.qs.length})">${q.n}</button>`;
         })
         .join('');
 
@@ -739,7 +739,7 @@
             </div>
           </div>
           <button type="button" class="rail-toggle" id="rail-toggle">
-            <span>Câu ${examSession.i + 1}/${examSession.qs.length} · Chọn câu</span>
+            <span>Câu #${curQ.n} (${examSession.i + 1}/${examSession.qs.length}) · Chọn câu</span>
             <span>${railMobileOpen ? 'Đóng ▴' : 'Danh sách ▾'}</span>
           </button>
           <div class="rail-list ${railMobileOpen ? '' : 'collapsed'}">
@@ -762,7 +762,7 @@
         </aside>
         <div class="lab-main">
           <div class="exam-bar">
-            <span class="sc">Câu <b>${examSession.i + 1} / ${examSession.qs.length}</b> · #${curQ.n}</span>
+            <span class="sc">Câu <b>#${curQ.n}</b> · (${examSession.i + 1}/${examSession.qs.length})</span>
             <div style="margin-left:auto;display:flex;gap:8px">
               <button type="button" class="btn sm" id="btn-exam-prev" ${examSession.i === 0 ? 'disabled' : ''}>← Câu trước</button>
               <button type="button" class="btn sm primary" id="btn-exam-next" ${examSession.i >= examSession.qs.length - 1 ? 'disabled' : ''}>Câu tiếp →</button>
@@ -844,14 +844,14 @@
         const a = ans[q.n];
         const stCls = a ? (a.ok ? ' ok' : ' bad') : '';
         const curCls = i === quickSession.i ? ' cur' : '';
-        return `<button type="button" class="qcell${stCls}${curCls}" data-q-jump="${i}" title="Câu ${i + 1} (#${q.n})">${i + 1}</button>`;
+        return `<button type="button" class="qcell${stCls}${curCls}" data-q-jump="${i}" title="Câu #${q.n} (${i + 1}/${quickSession.qs.length})">${q.n}</button>`;
       })
       .join('');
 
     const curQ = quickSession.qs[quickSession.i];
     const rightHtml = curQ
       ? `<div class="exam-bar">
-          <span class="sc">Câu <b>${quickSession.i + 1} / ${quickSession.qs.length}</b> · #${curQ.n}</span>
+          <span class="sc">Câu <b>#${curQ.n}</b> · (${quickSession.i + 1}/${quickSession.qs.length})</span>
           <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn sm" id="btn-q-reveal">${quickSession.revealed[curQ.n] ? 'Ẩn đáp án' : 'Xem đáp án'}</button>
             <button type="button" class="btn sm" id="btn-q-prev" ${quickSession.i === 0 ? 'disabled' : ''}>← Trước</button>
