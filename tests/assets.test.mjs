@@ -22,4 +22,7 @@ test('all CCAR-F, CCAR-P (Set 1 & 2), and CCDV-P JSON datasets exist and parse c
     const data = JSON.parse(fs.readFileSync(path.join(exam.dir, 'data.json'), 'utf8'));
     assert.ok(Array.isArray(data) && data.length === exam.minCount, `${exam.name}/data.json expected ${exam.minCount} items, got ${data.length}`);
   }
+  const lectures = JSON.parse(fs.readFileSync('public/ccarp2/lectures.json', 'utf8'));
+  assert.equal(Object.keys(lectures).length, 39, 'expected 39 lectures in public/ccarp2/lectures.json');
+  assert.ok(lectures['3.1'] && lectures['3.1'].html.length > 1000, 'lecture 3.1 should have full HTML');
 });

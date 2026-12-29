@@ -36,11 +36,14 @@ test('styles.css implements warm editorial Phiếu thi design system and multi-v
   assert.match(css, /\.qtable\{/);
   assert.match(css, /\.code-blk\{/);
   assert.match(css, /\.icode\{/);
+  assert.match(css, /\.split-panes\{/);
+  assert.match(css, /\.lec-side\{/);
 });
 
-test('app.js supports all 4 exam sets, all 5 UX views, Practice sidebar picker, rich formatting, zero APIs, and valid JS', () => {
+test('app.js supports all 4 exam sets, parallel lectures, side panel, Practice sidebar picker, rich formatting, zero APIs, and valid JS', () => {
   assert.match(js, /id:\s*'ccarp'/);
   assert.match(js, /id:\s*'ccarp2'/);
+  assert.match(js, /hasLectures:\s*true/);
   assert.match(js, /id:\s*'ccdvp'/);
   assert.match(js, /id:\s*'ccarf'/);
   assert.match(js, /data-q-jump=/);
@@ -49,9 +52,11 @@ test('app.js supports all 4 exam sets, all 5 UX views, Practice sidebar picker, 
   assert.match(js, /data-pf-dom=/);
   assert.match(js, /id="btn-pf-task-drop"/);
   assert.match(js, /data-pf-task=/);
+  assert.match(js, /id="btn-p-lec"/);
   assert.match(js, /id="exam-dom"/);
   assert.match(js, /function formatRichText\(/);
   assert.match(js, /function extractPipeTable\(/);
+  assert.match(js, /function renderLectureContent\(/);
   for (const fn of ['renderHome', 'renderLessons', 'renderPractice', 'renderCards', 'renderReview']) {
     assert.match(js, new RegExp(`function ${fn}\\(`), `missing ${fn}`);
   }

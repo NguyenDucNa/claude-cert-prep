@@ -24,6 +24,7 @@
       mins: 120,
       totalQ: 196,
       totalTasks: 39,
+      hasLectures: true,
     },
     {
       id: 'ccdvp',
@@ -323,6 +324,10 @@
   let practiceMode = 'quick'; // 'quick' | 'exam' | 'exam-done'
   let practiceFilter = { doms: [], tasks: [], set: 'all', shuf: false };
   let taskDropOpen = false;
+  let lessonSplitMode = 'split'; // 'split' | 'read' | 'prac'
+  let lessonMobTab = 'lec'; // 'lec' | 'q'
+  let lessonPickerOpen = false;
+  let practiceLecOpen = false;
   let examSession = null; // { certId, qs, picks, i, dom, left, done, timer }
   let quickSession = null; // { certId, qs, i, revealed: {} }
   let cardDeck = { sig: '', queue: [], idx: 0, flip: false, filter: 'due' };
@@ -333,14 +338,17 @@
     if (DB[certId]) return DB[certId];
     const meta = CERT_MAP[certId];
     if (!meta) throw new Error('Unknown cert: ' + certId);
-    const [data, vi, study, link] = await Promise.all(
-      ['data.json', 'vi.json', 'study.json', 'link.json'].map((f) =>
+    const reqFiles = ['data.json', 'vi.json', 'study.json', 'link.json'];
+    if (meta.hasLectures) reqFiles.push('lectures.json');
+    const fetched = await Promise.all(
+      reqFiles.map((f) =>
         fetch(meta.dir + f).then((r) => {
           if (!r.ok) throw new Error(`HTTP ${r.status} for ${meta.dir + f}`);
           return r.json();
         })
       )
     );
+    const [data, vi, study, link, lectures] = fetched;
     const byN = {};
     data.forEach((q) => {
       byN[q.n] = q;
@@ -372,6 +380,7 @@
       vi: vi || {},
       study,
       link: qLinks,
+      lectures: lectures || null,
       gloss: (link && link.g) || [],
       tasksList,
       byTask,
@@ -645,7 +654,7 @@
       <section>
         <div class="list-h">
           <h2>Danh sách chứng chỉ</h2>
-          <span>3 bộ đề · dữ liệu đầy đủ 100%</span>
+          <span>${CERTS.length} bộ đề · dữ liệu đầy đủ 100%</span>
         </div>
         <div class="panel">${rowsHtml}</div>
       </section>
@@ -729,6 +738,44 @@
     </aside>`;
   }
 
+  function renderLectureContent(db, taskId, opts = {}) {
+    const lec = db.lectures && db.lectures[taskId];
+    const task = db.tasksList.find((t) => t.id === taskId);
+    const dom = db.taskToDom[taskId];
+    if (!lec) return '<p class="sub">Chưa có bài giảng cho mục này.</p>';
+
+    const tocHtml =
+      !opts.compact && lec.toc && lec.toc.length > 1
+        ? `<nav class="lec-toc" aria-label="Mục lục bài giảng">${lec.toc
+            .map((h) => `<a href="#${esc(h.id)}" data-lec-jump="${esc(h.id)}">${esc(h.text)}</a>`)
+            .join('')}</nav>`
+        : '';
+
+    const trapsHtml =
+      task && task.trap && task.trap.length
+        ? `<div class="traps"><h3>⚠ Bẫy thường gặp trong đề</h3><ul>${task.trap.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`
+        : '';
+
+    const termsHtml =
+      task && task.kw && task.kw.length
+        ? `<div class="sec-h"><h2>Từ khóa cần nhớ</h2></div>
+           <div class="terms">${task.kw.map((k) => `<span class="term"><b>${esc(k[0])}</b> ${esc(k[1])}</span>`).join('')}</div>`
+        : '';
+
+    return `<div class="lec-hd">
+        <div class="crumbs">
+          <span class="ccode"><span class="dot" style="--c:${db.meta.color}"></span>Bài ${esc(taskId)}</span>
+          ${dom ? `<span>·</span><span>Domain ${dom.n}: ${esc(dom.name)}</span>` : ''}
+          ${lec.readTime ? `<span class="w">${esc(lec.readTime)}</span>` : ''}
+        </div>
+        <h1>${esc(lec.title || (task ? task.t : taskId))}</h1>
+        ${lec.lede ? `<p class="lec-lede">${esc(lec.lede)}</p>` : ''}
+        ${tocHtml}
+      </div>
+      <div class="lec-body">${lec.html}</div>
+      ${trapsHtml || termsHtml ? `<div class="lec-summary-tail">${trapsHtml}${termsHtml}</div>` : ''}`;
+  }
+
   function renderLessons(db) {
     const taskId = currentTaskId(db);
     state.tasks[db.meta.id] = taskId;
@@ -760,7 +807,7 @@
       .map((q, i) => {
         const a = ans[q.n];
         const cls = a ? (a.ok ? 'ok' : 'bad') : '';
-        return `<a class="qdot ${cls}" href="#q-${q.n}" title="Câu #${q.n} (${i + 1}/${qs.length})">${q.n}</a>`;
+        return `<a class="qdot ${cls}" href="#q-${q.n}" data-q-anchor="q-${q.n}" title="Câu #${q.n} (${i + 1}/${qs.length})">${q.n}</a>`;
       })
       .join('');
 
@@ -772,6 +819,88 @@
       <span class="pgpos">${taskIdx + 1} / ${db.tasksList.length}</span>
       ${nextTask ? `<button type="button" class="pgbtn next" data-select-task="${esc(nextTask.id)}"><span class="pgk">Bài tiếp →</span><span class="pgt">${esc(nextTask.id)} · ${esc(nextTask.t)}</span></button>` : '<div></div>'}
     </div>`;
+
+    /* ── Parallel Split-View (Theory + Practice Questions side-by-side) for CCAR-P Set 2 ── */
+    if (db.meta.hasLectures && db.lectures && db.lectures[taskId]) {
+      const lec = db.lectures[taskId];
+      const popHtml = lessonPickerOpen
+        ? `<div class="task-pop" id="task-pop" role="menu">
+            ${(db.study.domains || [])
+              .map((d) => {
+                const items = (d.tasks || [])
+                  .map((tk) => {
+                    const ts = taskStat(db, tk.id);
+                    const on = tk.id === taskId ? 'on' : '';
+                    return `<button type="button" class="task-pop-item ${on}" data-select-task="${esc(tk.id)}">
+                      <span class="tid">${esc(tk.id)}</span>
+                      <span>${esc(tk.t)}</span>
+                      <span class="tst ${ts.done ? 'done' : ''}">${ts.done ? '✓ ' : ''}${ts.correct}/${ts.total}</span>
+                    </button>`;
+                  })
+                  .join('');
+                return `<div class="task-pop-dom">Domain ${d.n} · ${esc(d.name)}</div>${items}`;
+              })
+              .join('')}
+          </div>`
+        : '';
+
+      return `<div class="split-wrap">
+        <div class="split-bar">
+          <div class="split-bar-l">
+            <button type="button" class="split-pick-btn" id="btn-split-pick" aria-expanded="${lessonPickerOpen}">
+              <span>☰</span>
+              <span class="sp-id">${esc(task.id)}</span>
+              <span class="sp-title">${esc(task.t)}</span>
+              <span>${lessonPickerOpen ? '▴' : '▾'}</span>
+            </button>
+            ${lec.readTime ? `<span class="split-meta">${esc(lec.readTime)} · ${qs.length} câu</span>` : ''}
+          </div>
+          <div class="split-bar-r">
+            <div class="split-modes" role="group" aria-label="Bố cục học bài">
+              <button type="button" data-split-mode="split" class="${lessonSplitMode === 'split' ? 'on' : ''}">50/50</button>
+              <button type="button" data-split-mode="read" class="${lessonSplitMode === 'read' ? 'on' : ''}">Đọc</button>
+              <button type="button" data-split-mode="prac" class="${lessonSplitMode === 'prac' ? 'on' : ''}">Đề</button>
+            </div>
+            <div class="split-nav">
+              <button type="button" class="btn sm" ${prevTask ? `data-select-task="${esc(prevTask.id)}"` : 'disabled'} title="Bài trước">←</button>
+              <span class="pgpos">${taskIdx + 1}/${db.tasksList.length}</span>
+              <button type="button" class="btn sm" ${nextTask ? `data-select-task="${esc(nextTask.id)}"` : 'disabled'} title="Bài tiếp">→</button>
+            </div>
+          </div>
+          ${popHtml}
+        </div>
+
+        <div class="split-mob-tabs" role="tablist">
+          <button type="button" data-mob-tab="lec" class="${lessonMobTab === 'lec' ? 'on' : ''}">📘 Lý thuyết</button>
+          <button type="button" data-mob-tab="q" class="${lessonMobTab === 'q' ? 'on' : ''}">✎ Câu hỏi (${qs.length})</button>
+        </div>
+
+        <div class="split-panes mode-${lessonSplitMode} mob-${lessonMobTab}">
+          <section class="pane pane-lec" id="pane-lec" aria-label="Bài giảng lý thuyết">
+            <div class="lec-inner">
+              ${renderLectureContent(db, taskId)}
+            </div>
+          </section>
+
+          <section class="pane pane-q" id="pane-q" aria-label="Câu hỏi thực hành theo bài">
+            <div class="sec-h" style="margin-top:0"><h2>Câu hỏi bài ${esc(task.id)}</h2></div>
+            <p class="sub">Các câu hỏi thật từ ngân hàng ${esc(db.meta.code)} kiểm tra đúng mục <b>${esc(task.id)}</b>. Cuộn độc lập với bài giảng bên trái.</p>
+            <div class="scorebar ${st.done ? 'done' : ''}">
+              <span class="sc">Đúng <b>${st.correct}/${st.total}</b> câu · Đã làm ${st.answered}/${st.total}</span>
+              <div class="qdots">${dotsHtml}</div>
+              <div class="acts">
+                <button type="button" class="btn sm" id="btn-reveal-all">${revealAllInTask ? 'Ẩn đáp án chưa làm' : 'Hiện tất cả đáp án'}</button>
+                ${st.answered > 0 ? `<button type="button" class="btn sm" id="btn-reset-task">Làm lại bài này</button>` : ''}
+              </div>
+            </div>
+            <div class="qlist">
+              ${qs.length ? qs.map((q, i) => renderQuestionCard(db, q, i, { forceReveal: revealAllInTask })).join('') : '<p class="sub">Chưa có câu hỏi gắn với mục này.</p>'}
+            </div>
+            ${pagerHtml}
+          </section>
+        </div>
+      </div>`;
+    }
 
     return `<div class="lab">
       ${renderRail(db, taskId)}
@@ -1128,10 +1257,15 @@
       .join('');
 
     const curQ = quickSession.qs[quickSession.i];
+    const curTaskId = curQ && db.link[String(curQ.n)] && db.link[String(curQ.n)].t;
+    const hasLec = Boolean(db.meta.hasLectures && db.lectures && curTaskId && db.lectures[curTaskId]);
+    const showLecSide = hasLec && practiceLecOpen;
+
     const rightHtml = curQ
       ? `<div class="exam-bar">
           <span class="sc">Câu <b>#${curQ.n}</b> · (${quickSession.i + 1}/${quickSession.qs.length})</span>
           <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+            ${hasLec ? `<button type="button" class="btn sm ${showLecSide ? 'lec-on' : ''}" id="btn-p-lec" aria-expanded="${showLecSide}" title="Mở/đóng bài giảng lý thuyết (phím L)">📘 Bài giảng ${esc(curTaskId)}</button>` : ''}
             <button type="button" class="btn sm" id="btn-q-reveal">${quickSession.revealed[curQ.n] ? 'Ẩn đáp án' : 'Xem đáp án'}</button>
             <button type="button" class="btn sm" id="btn-q-prev" ${quickSession.i === 0 ? 'disabled' : ''}>← Trước</button>
             <button type="button" class="btn sm primary" id="btn-q-next" ${quickSession.i >= quickSession.qs.length - 1 ? 'disabled' : ''}>Tiếp →</button>
@@ -1149,7 +1283,24 @@
           <p class="sub" style="margin:10px auto 0">Hãy đổi bộ lọc Domain, Bài học hoặc trạng thái ở cột bên trái để tiếp tục luyện tập.</p>
         </section>`;
 
-    return `<div class="lab">
+    const lecSideHtml = showLecSide
+      ? `<div class="lec-backdrop" id="lec-backdrop"></div>
+         <aside class="lec-side" id="lec-side" aria-label="Bài giảng lý thuyết">
+           <div class="lec-side-hd">
+             <div class="lsh-t">
+               <span class="lsh-id">Bài ${esc(curTaskId)}</span>
+               <span style="font-size:12.5px;color:var(--ink-3);white-space:nowrap">${esc((db.lectures[curTaskId] && db.lectures[curTaskId].readTime) || 'Lý thuyết')}</span>
+             </div>
+             <div class="lsh-acts">
+               <button type="button" class="btn sm" data-goto-task="${esc(curTaskId)}" title="Mở sang tab Học theo bài">Mở toàn trang ↗</button>
+               <button type="button" class="btn sm" id="btn-p-lec-close" aria-label="Đóng bài giảng" title="Đóng (Esc)">✕</button>
+             </div>
+           </div>
+           ${renderLectureContent(db, curTaskId, { compact: true })}
+         </aside>`
+      : '';
+
+    return `<div class="lab ${showLecSide ? 'with-lec' : ''}">
       <aside class="rail" id="rail" style="--c:${db.meta.color}">
         <div class="rcert">
           <div class="rname">Luyện đề · ${esc(db.meta.code)}</div>
@@ -1193,6 +1344,7 @@
         </div>
       </aside>
       <div class="lab-main">${rightHtml}</div>
+      ${lecSideHtml}
     </div>`;
   }
 
@@ -1394,6 +1546,12 @@
   async function render() {
     applyChrome();
     const container = document.getElementById('view');
+    const shell = container ? container.closest('.shell') : null;
+    const isLecCert = Boolean(CERT_MAP[state.cert] && CERT_MAP[state.cert].hasLectures);
+    if (shell) {
+      shell.classList.toggle('wide-split', state.view === 'lessons' && isLecCert);
+      shell.classList.toggle('wide-prac', state.view === 'practice' && practiceMode === 'quick' && practiceLecOpen && isLecCert);
+    }
     if (state.view === 'home') {
       container.innerHTML = renderHome();
       return;
@@ -1419,6 +1577,8 @@
     state.view = view;
     revealAllInTask = false;
     railMobileOpen = false;
+    lessonPickerOpen = false;
+    if (view !== 'practice') practiceLecOpen = false;
     saveState();
     render();
     window.scrollTo(0, 0);
@@ -1446,6 +1606,62 @@
     const viewEl = document.getElementById('view');
 
     viewEl.addEventListener('click', async (e) => {
+      // Split-view & Theory Side Panel controls (CCAR-P Set 2)
+      const splitPick = e.target.closest('#btn-split-pick');
+      if (splitPick) {
+        lessonPickerOpen = !lessonPickerOpen;
+        render();
+        return;
+      }
+      if (lessonPickerOpen && !e.target.closest('#task-pop') && !e.target.closest('#btn-split-pick')) {
+        lessonPickerOpen = false;
+        render();
+      }
+      const splitModeBtn = e.target.closest('button[data-split-mode]');
+      if (splitModeBtn) {
+        lessonSplitMode = splitModeBtn.dataset.splitMode;
+        render();
+        return;
+      }
+      const mobTabBtn = e.target.closest('button[data-mob-tab]');
+      if (mobTabBtn) {
+        lessonMobTab = mobTabBtn.dataset.mobTab;
+        render();
+        return;
+      }
+      if (e.target.closest('#btn-p-lec')) {
+        practiceLecOpen = !practiceLecOpen;
+        render();
+        return;
+      }
+      if (e.target.closest('#btn-p-lec-close') || e.target.closest('#lec-backdrop')) {
+        practiceLecOpen = false;
+        render();
+        return;
+      }
+      const lecJump = e.target.closest('a[data-lec-jump]');
+      if (lecJump) {
+        e.preventDefault();
+        const target = document.getElementById(lecJump.dataset.lecJump);
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      const qAnchor = e.target.closest('a[data-q-anchor]');
+      if (qAnchor) {
+        const target = document.getElementById(qAnchor.dataset.qAnchor);
+        if (target) {
+          e.preventDefault();
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+      }
+      const lecTaskLink = e.target.closest('a[data-select-task]');
+      if (lecTaskLink) {
+        e.preventDefault();
+        lessonPickerOpen = false;
+        navigate('lessons', state.cert, lecTaskLink.dataset.selectTask);
+        return;
+      }
       const t = e.target;
 
       // Home: open cert
@@ -1497,6 +1713,7 @@
         state.tasks[state.cert] = taskBtn.dataset.selectTask;
         revealAllInTask = false;
         railMobileOpen = false;
+        lessonPickerOpen = false;
         saveState();
         render();
         window.scrollTo(0, 0);
@@ -1814,6 +2031,31 @@
 
     document.addEventListener('keydown', (e) => {
       if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+      if (e.key === 'Escape') {
+        if (lessonPickerOpen) {
+          lessonPickerOpen = false;
+          render();
+          return;
+        }
+        if (practiceLecOpen) {
+          practiceLecOpen = false;
+          render();
+          return;
+        }
+      } else if (
+        (e.key === 'l' || e.key === 'L') &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        state.view === 'practice' &&
+        practiceMode === 'quick' &&
+        CERT_MAP[state.cert] &&
+        CERT_MAP[state.cert].hasLectures
+      ) {
+        practiceLecOpen = !practiceLecOpen;
+        render();
+        return;
+      }
       if (state.view === 'cards' && e.code === 'Space') {
         const card = document.getElementById('fc-card');
         if (card) {
