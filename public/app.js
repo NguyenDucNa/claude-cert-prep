@@ -1517,7 +1517,57 @@
   }
 
   /* ── Main render & event delegation ── */
-  async function render() {
+  const SCROLL_SELECTORS = ['#sec-guide', '#sec-ques', '#rail', '#lec-side', '.task-drop-list'];
+
+  function captureScrollState(container) {
+    const snap = { winY: window.scrollY, panes: {}, qAnchor: null };
+    if (!container) return snap;
+    for (const sel of SCROLL_SELECTORS) {
+      const el = container.querySelector(sel);
+      if (el) snap.panes[sel] = el.scrollTop;
+    }
+    const qPane = container.querySelector('#sec-ques');
+    if (qPane && qPane.scrollTop > 0) {
+      const cards = qPane.querySelectorAll('.qcard[data-q]');
+      const paneRect = qPane.getBoundingClientRect();
+      for (const card of cards) {
+        const rect = card.getBoundingClientRect();
+        if (rect.bottom > paneRect.top + 8) {
+          snap.qAnchor = { q: card.dataset.q, delta: rect.top - paneRect.top };
+          break;
+        }
+      }
+    }
+    return snap;
+  }
+
+  function restoreScrollState(container, snap, opts = {}) {
+    if (!container || !snap) return;
+    for (const sel of SCROLL_SELECTORS) {
+      if (opts.resetContent && (sel === '#sec-guide' || sel === '#sec-ques')) continue;
+      if (snap.panes[sel] === undefined) continue;
+      const el = container.querySelector(sel);
+      if (!el) continue;
+      const prevBehavior = el.style.scrollBehavior;
+      el.style.scrollBehavior = 'auto';
+      el.scrollTop = snap.panes[sel];
+      el.style.scrollBehavior = prevBehavior;
+    }
+    if (snap.qAnchor && !opts.resetContent) {
+      const qPane = container.querySelector('#sec-ques');
+      const card = qPane && qPane.querySelector(`.qcard[data-q="${snap.qAnchor.q}"]`);
+      if (qPane && card) {
+        const prevBehavior = qPane.style.scrollBehavior;
+        qPane.style.scrollBehavior = 'auto';
+        const paneRect = qPane.getBoundingClientRect();
+        const cardRect = card.getBoundingClientRect();
+        qPane.scrollTop += cardRect.top - paneRect.top - snap.qAnchor.delta;
+        qPane.style.scrollBehavior = prevBehavior;
+      }
+    }
+  }
+
+  async function render(opts = {}) {
     applyChrome();
     const container = document.getElementById('view');
     const shell = container ? container.closest('.shell') : null;
@@ -1530,6 +1580,7 @@
       container.innerHTML = renderHome();
       return;
     }
+    const scrollSnap = opts.resetScroll ? null : captureScrollState(container);
     if (!DB[state.cert]) {
       container.innerHTML = '<div class="loading">Đang tải bộ đề…</div>';
     }
@@ -1539,6 +1590,7 @@
       else if (state.view === 'practice') container.innerHTML = renderPractice(db);
       else if (state.view === 'cards') container.innerHTML = renderCards(db);
       else container.innerHTML = renderReview(db);
+      if (scrollSnap) restoreScrollState(container, scrollSnap, opts);
     } catch (err) {
       container.innerHTML = `<section class="sec" style="max-width:600px;margin:0 auto"><h2>Không tải được dữ liệu</h2><p class="sub">${esc(err.message)}</p><button type="button" class="btn primary" id="btn-retry-home">Về trang chủ</button></section>`;
     }
@@ -1554,7 +1606,7 @@
     lessonPickerOpen = false;
     if (view !== 'practice') practiceLecOpen = false;
     saveState();
-    render();
+    render({ resetScroll: true });
     window.scrollTo(0, 0);
   }
 
@@ -1689,7 +1741,7 @@
         railMobileOpen = false;
         lessonPickerOpen = false;
         saveState();
-        render();
+        render({ resetContent: true });
         window.scrollTo(0, 0);
         return;
       }
