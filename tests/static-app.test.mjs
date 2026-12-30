@@ -38,6 +38,7 @@ test('styles.css implements warm editorial Phiếu thi design system and multi-v
   assert.match(css, /\.icode\{/);
   assert.match(css, /\.split-panes\{/);
   assert.match(css, /\.lec-side\{/);
+  assert.match(css, /\.mob-bar\{/);
 });
 
 test('app.js supports all 4 exam sets, parallel lectures, side panel, Practice sidebar picker, rich formatting, zero APIs, and valid JS', () => {

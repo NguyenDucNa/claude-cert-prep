@@ -997,6 +997,11 @@
         el.textContent = fmtTime(examSession.left);
         el.classList.toggle('low', examSession.left < 300);
       }
+      const elMob = document.getElementById('exam-timer-mob');
+      if (elMob) {
+        elMob.textContent = fmtTime(examSession.left);
+        elMob.classList.toggle('low', examSession.left < 300);
+      }
       if (examSession.left <= 0) submitMockExam(db);
     }, 1000);
     render();
@@ -1115,6 +1120,12 @@
           <section class="sec">
             ${renderQuestionCard(db, curQ, examSession.i, { examMode: true, customPick: examSession.picks[curQ.n] || null, showDom: true })}
           </section>
+        </div>
+        <div class="mob-bar" aria-label="Điều hướng thi thử">
+          <button type="button" class="btn mob-nav" data-exam-prev ${examSession.i === 0 ? 'disabled' : ''} aria-label="Câu trước">←</button>
+          <span class="mob-tm ${examSession.left < 300 ? 'low' : ''}" id="exam-timer-mob">${fmtTime(examSession.left)}</span>
+          <button type="button" class="btn mob-mid" id="btn-mob-rail">☰ ${examSession.i + 1}/${examSession.qs.length}</button>
+          <button type="button" class="btn primary mob-next" data-exam-next ${examSession.i >= examSession.qs.length - 1 ? 'disabled' : ''}>Tiếp →</button>
         </div>
       </div>`;
     }
@@ -1353,6 +1364,17 @@
       </aside>
       <div class="lab-main">${rightHtml}</div>
       ${lecSideHtml}
+      ${
+        curQ
+          ? `<div class="mob-bar" aria-label="Điều hướng luyện đề">
+              <button type="button" class="btn mob-nav" data-q-prev ${quickSession.i === 0 ? 'disabled' : ''} aria-label="Câu trước">←</button>
+              <button type="button" class="btn mob-mid" id="btn-mob-rail" aria-label="Mở bộ lọc và chọn câu">☰ ${quickSession.i + 1}/${quickSession.qs.length}</button>
+              ${hasLec ? `<button type="button" class="btn ${showLecSide ? 'lec-on' : ''}" data-p-lec aria-label="Bài giảng">📘</button>` : ''}
+              ${ans[curQ.n] ? `<button type="button" class="btn" data-reset-q="${curQ.n}" aria-label="Làm lại câu này">↺</button>` : `<button type="button" class="btn" data-q-reveal>${quickSession.revealed[curQ.n] ? 'Ẩn' : 'Xem'}</button>`}
+              <button type="button" class="btn primary mob-next" data-q-next ${quickSession.i >= quickSession.qs.length - 1 ? 'disabled' : ''}>Tiếp →</button>
+            </div>`
+          : ''
+      }
     </div>`;
   }
 
@@ -1689,9 +1711,19 @@
         render();
         return;
       }
-      if (e.target.closest('#btn-p-lec')) {
+      if (e.target.closest('#btn-p-lec, [data-p-lec]')) {
         practiceLecOpen = !practiceLecOpen;
         render();
+        return;
+      }
+      if (e.target.closest('#btn-mob-rail')) {
+        railMobileOpen = !railMobileOpen;
+        render().then(() => {
+          if (railMobileOpen) {
+            const rail = document.getElementById('rail');
+            if (rail) rail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
         return;
       }
       if (e.target.closest('#btn-p-lec-close') || e.target.closest('#lec-backdrop')) {
@@ -1950,7 +1982,7 @@
         }
         return;
       }
-      if (t.closest('#btn-q-reveal') && quickSession && quickSession.qs[quickSession.i]) {
+      if (t.closest('#btn-q-reveal, [data-q-reveal]') && quickSession && quickSession.qs[quickSession.i]) {
         const qn = quickSession.qs[quickSession.i].n;
         quickSession.revealed[qn] = !quickSession.revealed[qn];
         render();
@@ -1972,25 +2004,25 @@
         window.scrollTo(0, 0);
         return;
       }
-      if (t.closest('#btn-exam-prev') && examSession && examSession.i > 0) {
+      if (t.closest('#btn-exam-prev, [data-exam-prev]') && examSession && examSession.i > 0) {
         examSession.i--;
         render();
         window.scrollTo(0, 0);
         return;
       }
-      if (t.closest('#btn-exam-next') && examSession && examSession.i < examSession.qs.length - 1) {
+      if (t.closest('#btn-exam-next, [data-exam-next]') && examSession && examSession.i < examSession.qs.length - 1) {
         examSession.i++;
         render();
         window.scrollTo(0, 0);
         return;
       }
-      if (t.closest('#btn-q-prev') && quickSession && quickSession.i > 0) {
+      if (t.closest('#btn-q-prev, [data-q-prev]') && quickSession && quickSession.i > 0) {
         quickSession.i--;
         render();
         window.scrollTo(0, 0);
         return;
       }
-      if (t.closest('#btn-q-next') && quickSession && quickSession.i < quickSession.qs.length - 1) {
+      if (t.closest('#btn-q-next, [data-q-next]') && quickSession && quickSession.i < quickSession.qs.length - 1) {
         quickSession.i++;
         render();
         window.scrollTo(0, 0);
@@ -2173,6 +2205,55 @@
         }
       }
     });
+
+    // Safe horizontal swipe navigation on mobile in Practice & Mock Exam
+    let swipeStart = null;
+    viewEl.addEventListener(
+      'touchstart',
+      (e) => {
+        if (state.view !== 'practice' || e.touches.length !== 1 || practiceLecOpen) {
+          swipeStart = null;
+          return;
+        }
+        const target = e.target;
+        if (target && target.closest && target.closest('.qtable-wrap, .ltable, pre, .code-blk, .lec-side, .task-drop, input, select')) {
+          swipeStart = null;
+          return;
+        }
+        const pt = e.touches[0];
+        swipeStart = { x: pt.clientX, y: pt.clientY, t: Date.now() };
+      },
+      { passive: true }
+    );
+    viewEl.addEventListener(
+      'touchend',
+      (e) => {
+        if (!swipeStart || state.view !== 'practice' || !e.changedTouches.length) return;
+        const pt = e.changedTouches[0];
+        const dx = pt.clientX - swipeStart.x;
+        const dy = pt.clientY - swipeStart.y;
+        const dt = Date.now() - swipeStart.t;
+        swipeStart = null;
+        if (dt > 700 || Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+        const dir = dx < 0 ? 1 : -1;
+        if (practiceMode === 'quick' && quickSession && quickSession.qs.length) {
+          const next = quickSession.i + dir;
+          if (next >= 0 && next < quickSession.qs.length) {
+            quickSession.i = next;
+            render();
+            window.scrollTo(0, 0);
+          }
+        } else if (practiceMode === 'exam' && examSession && examSession.qs.length) {
+          const next = examSession.i + dir;
+          if (next >= 0 && next < examSession.qs.length) {
+            examSession.i = next;
+            render();
+            window.scrollTo(0, 0);
+          }
+        }
+      },
+      { passive: true }
+    );
   }
 
   /* ── Boot ── */
