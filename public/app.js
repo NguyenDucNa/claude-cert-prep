@@ -330,6 +330,15 @@
   let practiceLecOpen = false;
   let examSession = null; // { certId, qs, picks, i, dom, left, done, timer }
   let quickSession = null; // { certId, qs, i, revealed: {} }
+  const optOrder = {}; // { [certId + ':' + qn]: [origIdx0, origIdx1, origIdx2, origIdx3] }
+  function shuffleOptOrder(certId, qn, len = 4) {
+    const key = `${certId}:${qn}`;
+    const base = Array.from({ length: len }, (_, i) => i);
+    const prev = (optOrder[key] || base).join(',');
+    let next = shuffle(base);
+    if (len > 1 && next.join(',') === prev) next = shuffle(base);
+    optOrder[key] = next;
+  }
   let cardDeck = { sig: '', queue: [], idx: 0, flip: false, filter: 'due' };
   let reviewFilter = { q: '', dom: '', st: 'all', openN: null };
 
@@ -519,12 +528,28 @@
       scnHtml = `<div class="qscn"><b>Tình huống</b><div>${formatRichText(q.s, { block: true })}</div>${isBi && vq.s ? `<span class="vi">${formatRichText(vq.s, { block: true })}</span>` : ''}</div>`;
     }
 
-    const optsHtml = (q.o || [])
-      .map((entry, i) => {
-        const letter = Array.isArray(entry) ? entry[0] : L4[i];
+    const rawOpts = q.o || [];
+    const customOrder = optOrder[`${db.meta.id}:${q.n}`];
+    const order =
+      customOrder && customOrder.length === rawOpts.length
+        ? customOrder
+        : rawOpts.map((_, i) => i);
+    const origToDisp = {};
+    order.forEach((origIdx, dispIdx) => {
+      const entry = rawOpts[origIdx];
+      const origLetter = Array.isArray(entry) ? entry[0] : L4[origIdx];
+      origToDisp[origLetter] = L4[dispIdx];
+    });
+    const dispOf = (origL) => origToDisp[origL] || origL;
+
+    const optsHtml = order
+      .map((origIdx, dispIdx) => {
+        const entry = rawOpts[origIdx];
+        const origLetter = Array.isArray(entry) ? entry[0] : L4[origIdx];
+        const dispLetter = L4[dispIdx];
         const text = Array.isArray(entry) ? entry[1] : entry;
-        const isCorrect = letter === q.a;
-        const isUser = userPick === letter;
+        const isCorrect = origLetter === q.a;
+        const isUser = userPick === origLetter;
         let cls = 'opt';
         let mark = '';
         if (opts.examMode && !opts.forceReveal) {
@@ -539,15 +564,15 @@
             mark = '✕';
           }
         }
-        const viOptRaw = isBi && vq.o && vq.o[i];
+        const viOptRaw = isBi && vq.o && vq.o[origIdx];
         const viOptText = Array.isArray(viOptRaw) ? viOptRaw[1] : viOptRaw;
         const viOpt = viOptText ? `<span class="ovi">${formatRichText(viOptText)}</span>` : '';
         const whyOpt =
-          showResult && !isCorrect && q.x && q.x[letter]
-            ? `<span class="owhy"><b>Vì sao sai:</b> ${formatRichText(q.x[letter])}</span>`
+          showResult && !isCorrect && q.x && q.x[origLetter]
+            ? `<span class="owhy"><b>Vì sao sai:</b> ${formatRichText(q.x[origLetter])}</span>`
             : '';
-        return `<li><button type="button" class="${cls}" data-pick="${q.n}" data-l="${letter}" ${showResult && !opts.examMode ? 'disabled' : ''}>
-          <span class="k">${letter}</span>
+        return `<li><button type="button" class="${cls}" data-pick="${q.n}" data-l="${origLetter}" ${showResult && !opts.examMode ? 'disabled' : ''}>
+          <span class="k">${dispLetter}</span>
           <span class="otxt">${formatRichText(text)}${viOpt}${whyOpt}</span>
           <span class="mark">${mark}</span>
         </button></li>`;
@@ -556,15 +581,17 @@
 
     let feedbackHtml = '';
     if (showResult) {
+      const dispAns = dispOf(q.a);
+      const dispPick = userPick ? dispOf(userPick) : null;
       const verdictHtml = userPick
         ? userPick === q.a
-          ? `<div class="verdict ok">✓ Chính xác — Đáp án ${q.a}</div>`
-          : `<div class="verdict bad">✕ Bạn chọn ${userPick} — Đáp án đúng là ${q.a}</div>`
-        : `<div class="verdict ok">Đáp án đúng: ${q.a}</div>`;
+          ? `<div class="verdict ok">✓ Chính xác — Đáp án ${dispAns}</div>`
+          : `<div class="verdict bad">✕ Bạn chọn ${dispPick} — Đáp án đúng là ${dispAns}</div>`
+        : `<div class="verdict ok">Đáp án đúng: ${dispAns}</div>`;
       feedbackHtml = `${verdictHtml}
         <div class="reveal">
           ${linkInfo && linkInfo.d ? `<div class="sig"><b>Dấu hiệu nhận biết:</b> ${formatRichText(linkInfo.d)}</div>` : ''}
-          ${q.w ? `<div><span class="lbl">Vì sao ${q.a} đúng</span><p>${formatRichText(q.w)}</p></div>` : ''}
+          ${q.w ? `<div><span class="lbl">Vì sao ${dispAns} đúng</span><p>${formatRichText(q.w)}</p></div>` : ''}
           ${q.k ? `<div class="memo"><b>Ghi nhớ:</b> ${formatRichText(q.k)}</div>` : ''}
         </div>`;
     }
@@ -576,7 +603,7 @@
 
     const resetQBtn =
       saved && !opts.examMode
-        ? `<button type="button" class="btn sm" style="margin-left:auto" data-reset-q="${q.n}" title="Xóa đáp án câu này để làm lại">↺ Làm lại</button>`
+        ? `<button type="button" class="btn sm" style="margin-left:auto" data-reset-q="${q.n}" title="Xóa đáp án và đảo thứ tự A/B/C/D để làm lại">↺ Làm lại</button>`
         : '';
 
     return `<article class="qcard" id="q-${q.n}" data-q="${q.n}">
@@ -1772,7 +1799,10 @@
         if (!db) return;
         const tid = currentTaskId(db);
         const ans = getAnswers(db.meta.id);
-        (db.byTask[tid] || []).forEach((q) => delete ans[q.n]);
+        (db.byTask[tid] || []).forEach((q) => {
+          delete ans[q.n];
+          shuffleOptOrder(db.meta.id, q.n, (q.o || []).length);
+        });
         saveAnswers(db.meta.id);
         revealAllInTask = false;
         render();
@@ -1899,6 +1929,9 @@
         delete ans[qn];
         saveAnswers(state.cert);
         if (quickSession && quickSession.revealed) delete quickSession.revealed[qn];
+        const db = DB[state.cert];
+        const qObj = db && db.byN[qn];
+        shuffleOptOrder(state.cert, qn, qObj && qObj.o ? qObj.o.length : 4);
         render();
         return;
       }
@@ -1906,10 +1939,11 @@
         const db = await loadCert(state.cert);
         const ans = getAnswers(state.cert);
         const scopeQs = db.data.filter((q) => matchesPracticeScope(db, q) && ans[q.n]);
-        if (scopeQs.length && confirm(`Xóa kết quả đã làm của ${scopeQs.length} câu trong nhóm đang lọc để làm lại?`)) {
+        if (scopeQs.length && confirm(`Xóa kết quả đã làm của ${scopeQs.length} câu trong nhóm đang lọc và đảo thứ tự A/B/C/D để làm lại?`)) {
           scopeQs.forEach((q) => {
             delete ans[q.n];
             if (quickSession && quickSession.revealed) delete quickSession.revealed[q.n];
+            shuffleOptOrder(state.cert, q.n, (q.o || []).length);
           });
           saveAnswers(state.cert);
           startQuickPractice(db);
