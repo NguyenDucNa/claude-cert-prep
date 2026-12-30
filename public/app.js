@@ -27,6 +27,18 @@
       hasLectures: true,
     },
     {
+      id: 'ccaof',
+      code: 'CCAO-F',
+      name: 'Claude Certified AI Operations – Foundations (CloudExam)',
+      dir: 'ccaof/',
+      color: '#7C3AED',
+      n: 60,
+      mins: 120,
+      totalQ: 196,
+      totalTasks: 21,
+      hasLectures: true,
+    },
+    {
       id: 'ccdvp',
       code: 'CCDV-P',
       name: 'Claude Certified Developer – Professional',
@@ -676,7 +688,7 @@
     return `<div class="home">
       <section class="hero">
         <h1>Chứng chỉ Claude</h1>
-        <p>Hệ thống ôn thi theo từng bài học và đề thi thử mô phỏng cho 3 chứng chỉ (4 bộ đề) Anthropic Claude (${totalQ} câu hỏi có giải thích chi tiết từng phương án).</p>
+        <p>Hệ thống ôn thi theo từng bài học và đề thi thử mô phỏng cho 4 chứng chỉ (5 bộ đề) Anthropic Claude (${totalQ} câu hỏi có giải thích chi tiết từng phương án).</p>
         <ol class="how">
           <li><span class="n">1</span>Học kiến thức &amp; bẫy theo từng bài</li>
           <li><span class="n">2</span>Làm ngay câu hỏi thật gắn với bài đó</li>
