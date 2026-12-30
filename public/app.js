@@ -574,12 +574,18 @@
         ? `<button type="button" class="btn sm link" data-goto-task="${esc(linkInfo.t)}">📘 Bài ${esc(linkInfo.t)} ›</button>`
         : '';
 
+    const resetQBtn =
+      saved && !opts.examMode
+        ? `<button type="button" class="btn sm" style="margin-left:auto" data-reset-q="${q.n}" title="Xóa đáp án câu này để làm lại">↺ Làm lại</button>`
+        : '';
+
     return `<article class="qcard" id="q-${q.n}" data-q="${q.n}">
       <div class="qhead">
         <span>Câu ${idx + 1}</span>
         <span class="qbadge">#${q.n}</span>
         ${opts.showDom ? `<span>${esc(q.dom)}</span>` : ''}
         ${taskTag}
+        ${resetQBtn}
       </div>
       ${scnHtml}
       <div class="qstem">${formatRichText(q.q, { block: true })}${isBi && vq.q ? `<span class="vi">${formatRichText(vq.q, { block: true })}</span>` : ''}</div>
@@ -1313,6 +1319,7 @@
           </div>
           <div class="prail-acts">
             <button type="button" class="btn sm" id="btn-q-shuf">${practiceFilter.shuf ? '🔀 Đang đảo thứ tự' : '⇅ Đảo thứ tự câu'}</button>
+            ${scopeOk + scopeWrong > 0 ? `<button type="button" class="btn sm" id="btn-p-reset-scope">↺ Làm lại nhóm này (${scopeOk + scopeWrong})</button>` : ''}
             <button type="button" class="btn primary sm" id="btn-start-exam">⏱ Thi thử ${db.meta.n} câu (${db.meta.mins}p)</button>
           </div>
         </div>
@@ -1883,6 +1890,30 @@
       if (t.closest('#btn-q-shuf')) {
         const db = await loadCert(state.cert);
         startQuickPractice(db, { shuf: !practiceFilter.shuf });
+        return;
+      }
+      const resetQBtn = t.closest('button[data-reset-q]');
+      if (resetQBtn) {
+        const qn = Number(resetQBtn.dataset.resetQ);
+        const ans = getAnswers(state.cert);
+        delete ans[qn];
+        saveAnswers(state.cert);
+        if (quickSession && quickSession.revealed) delete quickSession.revealed[qn];
+        render();
+        return;
+      }
+      if (t.closest('#btn-p-reset-scope')) {
+        const db = await loadCert(state.cert);
+        const ans = getAnswers(state.cert);
+        const scopeQs = db.data.filter((q) => matchesPracticeScope(db, q) && ans[q.n]);
+        if (scopeQs.length && confirm(`Xóa kết quả đã làm của ${scopeQs.length} câu trong nhóm đang lọc để làm lại?`)) {
+          scopeQs.forEach((q) => {
+            delete ans[q.n];
+            if (quickSession && quickSession.revealed) delete quickSession.revealed[q.n];
+          });
+          saveAnswers(state.cert);
+          startQuickPractice(db);
+        }
         return;
       }
       if (t.closest('#btn-q-reveal') && quickSession && quickSession.qs[quickSession.i]) {
