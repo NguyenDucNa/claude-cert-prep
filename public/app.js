@@ -1125,8 +1125,8 @@
           <div class="exam-bar">
             <span class="sc">Câu <b>#${curQ.n}</b> · (${examSession.i + 1}/${examSession.qs.length})</span>
             <div style="margin-left:auto;display:flex;gap:8px">
-              <button type="button" class="btn sm" id="btn-exam-prev" ${examSession.i === 0 ? 'disabled' : ''}>← Câu trước</button>
-              <button type="button" class="btn sm primary" id="btn-exam-next" ${examSession.i >= examSession.qs.length - 1 ? 'disabled' : ''}>Câu tiếp →</button>
+              <button type="button" class="btn sm" id="btn-exam-prev" title="Câu trước (←)" ${examSession.i === 0 ? 'disabled' : ''}>← Câu trước</button>
+              <button type="button" class="btn sm primary" id="btn-exam-next" title="Câu tiếp (→)" ${examSession.i >= examSession.qs.length - 1 ? 'disabled' : ''}>Câu tiếp →</button>
             </div>
           </div>
           <section class="sec">
@@ -1297,8 +1297,8 @@
           <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
             ${hasLec ? `<button type="button" class="btn sm ${showLecSide ? 'lec-on' : ''}" id="btn-p-lec" aria-expanded="${showLecSide}" title="Mở/đóng bài giảng lý thuyết (phím L)">📘 Bài giảng ${esc(curTaskId)}</button>` : ''}
             <button type="button" class="btn sm" id="btn-q-reveal">${quickSession.revealed[curQ.n] ? 'Ẩn đáp án' : 'Xem đáp án'}</button>
-            <button type="button" class="btn sm" id="btn-q-prev" ${quickSession.i === 0 ? 'disabled' : ''}>← Trước</button>
-            <button type="button" class="btn sm primary" id="btn-q-next" ${quickSession.i >= quickSession.qs.length - 1 ? 'disabled' : ''}>Tiếp →</button>
+            <button type="button" class="btn sm" id="btn-q-prev" title="Câu trước (←)" ${quickSession.i === 0 ? 'disabled' : ''}>← Trước</button>
+            <button type="button" class="btn sm primary" id="btn-q-next" title="Câu tiếp (→)" ${quickSession.i >= quickSession.qs.length - 1 ? 'disabled' : ''}>Tiếp →</button>
           </div>
         </div>
         <section class="sec">
@@ -2165,7 +2165,8 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+      const activeTag = (document.activeElement && document.activeElement.tagName) || '';
+      if (/INPUT|TEXTAREA|SELECT/.test(activeTag) || (document.activeElement && document.activeElement.isContentEditable)) return;
       if (e.key === 'Escape') {
         if (lessonPickerOpen) {
           lessonPickerOpen = false;
@@ -2191,29 +2192,61 @@
         render();
         return;
       }
-      if (state.view === 'cards' && e.code === 'Space') {
+      if (state.view === 'cards' && e.code === 'Space' && !e.metaKey && !e.ctrlKey && !e.altKey) {
         const card = document.getElementById('fc-card');
         if (card) {
           e.preventDefault();
           cardDeck.flip = !cardDeck.flip;
           card.classList.toggle('flip', cardDeck.flip);
         }
-      } else if (state.view === 'practice' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        return;
+      }
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
         const dir = e.key === 'ArrowRight' ? 1 : -1;
-        if (practiceMode === 'quick' && quickSession && quickSession.qs.length) {
-          const next = quickSession.i + dir;
-          if (next >= 0 && next < quickSession.qs.length) {
-            quickSession.i = next;
-            render();
-            window.scrollTo(0, 0);
+        if (state.view === 'practice') {
+          if (practiceMode === 'quick' && quickSession && quickSession.qs.length) {
+            e.preventDefault();
+            const next = quickSession.i + dir;
+            if (next >= 0 && next < quickSession.qs.length) {
+              quickSession.i = next;
+              render();
+              window.scrollTo(0, 0);
+            }
+          } else if (practiceMode === 'exam' && examSession && examSession.qs.length) {
+            e.preventDefault();
+            const next = examSession.i + dir;
+            if (next >= 0 && next < examSession.qs.length) {
+              examSession.i = next;
+              render();
+              window.scrollTo(0, 0);
+            }
           }
-        } else if (practiceMode === 'exam' && examSession && examSession.qs.length) {
-          const next = examSession.i + dir;
-          if (next >= 0 && next < examSession.qs.length) {
-            examSession.i = next;
-            render();
-            window.scrollTo(0, 0);
+        } else if (state.view === 'lessons') {
+          const cards = Array.from(document.querySelectorAll('#sec-ques .qcard'));
+          if (cards.length) {
+            e.preventDefault();
+            const pane = document.querySelector('.pane-ques');
+            const isPaneScroll = pane && pane.scrollHeight > pane.clientHeight + 4;
+            const refTop = isPaneScroll ? pane.getBoundingClientRect().top + 24 : 96;
+            let cur = 0;
+            for (let i = 0; i < cards.length; i++) {
+              if (cards[i].getBoundingClientRect().top <= refTop + 12) cur = i;
+              else break;
+            }
+            const targetIdx = Math.max(0, Math.min(cards.length - 1, cur + dir));
+            const target = cards[targetIdx];
+            if (isPaneScroll) {
+              const delta = target.getBoundingClientRect().top - pane.getBoundingClientRect().top - 12;
+              pane.scrollTo({ top: Math.max(0, pane.scrollTop + delta), behavior: 'smooth' });
+            } else {
+              target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
           }
+        } else if (state.view === 'cards' && cardDeck.queue.length > 1) {
+          e.preventDefault();
+          cardDeck.idx = (cardDeck.idx + dir + cardDeck.queue.length) % cardDeck.queue.length;
+          cardDeck.flip = false;
+          render();
         }
       }
     });
